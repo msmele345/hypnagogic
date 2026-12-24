@@ -1,0 +1,312 @@
+<!doctype html>
+<!-- THROWAWAY. Answers one question: how should the page come alive? Not production code.
+     Keys: 1/2/3 switch idea, left/right change photo, S sleep/wake.
+     Hash for direct links: #mode=1&photo=0&sleep=1 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hypnagogic: living background study</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Climate+Crisis:YEAR@1979..2050&family=Familjen+Grotesk:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:#050506;color:#fff;overflow:hidden;font-family:"Familjen Grotesk",system-ui,sans-serif}
+  canvas{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:pan-y}
+  .title{position:fixed;left:clamp(16px,3vw,48px);bottom:clamp(84px,11vh,120px);margin:0;pointer-events:none;
+    font-family:"Climate Crisis",sans-serif;font-weight:400;font-size:clamp(30px,6.4vw,104px);line-height:.92;
+    font-variation-settings:"YEAR" var(--year,1979);max-width:92vw;text-wrap:balance}
+  .sub{position:fixed;left:clamp(18px,3.1vw,50px);bottom:clamp(56px,7.4vh,84px);margin:0;font-size:17px;pointer-events:none}
+  nav{position:fixed;left:0;right:0;bottom:0;padding:0 clamp(10px,2.8vw,42px) 12px;display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+  button{font:600 15px "Familjen Grotesk",system-ui,sans-serif;color:#fff;background:none;border:0;border-bottom:2px solid transparent;padding:10px 10px;min-height:44px;cursor:pointer}
+  button:hover{border-color:#fff8}
+  button[aria-pressed=true]{border-color:#fff}
+  button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+  .gap{flex:1}
+  @media (max-width:700px){.title{bottom:142px}.sub{bottom:112px}}
+  #err{position:fixed;top:16px;left:16px;right:16px;font-size:16px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-hidden="true"></canvas>
+<h1 class="title" id="title"></h1>
+<p class="sub" id="sub"></p>
+<nav aria-label="Prototype controls">
+  <button data-mode="1">1 Liquid light</button>
+  <button data-mode="2">2 Inside the room</button>
+  <button data-mode="3">3 Points of light</button>
+  <span class="gap"></span>
+  <button id="sleep" aria-pressed="false">Sleep</button>
+  <button id="prev" aria-label="Previous photo">Prev</button>
+  <button id="next" aria-label="Next photo">Next</button>
+</nav>
+<p id="err" role="alert"></p>
+<script>
+const BASE='https://reactblob1.blob.core.windows.net/sa1/';
+// Names below come only from the filenames.
+const PHOTOS=[
+  ['2024_biscuits_thalia.jpg','Biscuits','Thalia, 2024'],
+  ['2024_billy_strings.jpg','Billy Strings','2024'],
+  ['2024_phishAtTheSphere.jpg','Phish','At the Sphere, 2024'],
+  ['2024_909Radius.jpg','909','Radius, 2024'],
+  ['2024_arc_expansions.jpg','Arc','Expansions, 2024'],
+  ['2024_phish_sphere.jpg','Phish','Sphere, 2024'],
+  ['2024_chrisStussyRoundHouse.jpg','Chris Stussy','Round House, 2024'],
+  ['2023_panic_milwaukee.jpg','Panic','Milwaukee, 2023'],
+  ['2024_meduza_radius.jpg','Meduza','Radius, 2024'],
+  ['2024_phish-2.jpg','Phish','2024'],
+];
+const $=id=>document.getElementById(id);
+const canvas=$('c');
+const gl=canvas.getContext('webgl2',{antialias:false,alpha:false,powerPreference:'high-performance'});
+const fail=m=>{$('err').textContent=m};
+if(!gl||!gl.getExtension('EXT_color_buffer_float'))fail('This prototype needs WebGL2 with float buffers.');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+const COMMON=`#version 300 es
+precision highp float;
+uniform sampler2D uA,uB;
+uniform float uAspA,uAspB,uAspect,uT,uDt,uMix,uSleep;
+uniform vec2 uPtr,uPtrV;
+float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
+float fbm(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=mat2(1.6,1.2,-1.2,1.6)*p+3.1;a*=.5;}return s;}
+vec2 curl(vec2 p){const float e=.08;float a=fbm(p+vec2(0,e)),b=fbm(p-vec2(0,e)),c=fbm(p+vec2(e,0)),d=fbm(p-vec2(e,0));
+  return vec2(a-b,d-c)/(2.*e);}
+float lum(vec3 c){return dot(c,vec3(.25,.6,.15));}
+vec3 sat(vec3 c,float k){return max(mix(vec3(lum(c)),c,k),0.);}
+`;
+const FRAME=`
+const vec2 CEN=vec2(0.,.055);
+vec2 halfSize(float a){float h=min(.345,.44*uAspect/a);return vec2(h*a,h);}
+float box(vec2 q,vec2 h){vec2 d=abs(q)-h;return length(max(d,0.))+min(max(d.x,d.y),0.);}
+vec4 one(sampler2D s,float a,vec2 P,float melt){
+  vec2 h=halfSize(a),q=P-CEN;
+  vec2 w=q+curl(P*1.7+uT*.06)*melt*.16;
+  float n=(fbm(P*4.5+uT*.12)-.5);
+  float d=box(w,h)+n*(.05+melt*.5);
+  float m=smoothstep(.02+melt*.1,-.055-melt*.1,d);
+  return vec4(texture(s,vec2(w.x,-w.y)/(2.*h)+.5).rgb,m);
+}
+vec4 framed(vec2 P,float melt){
+  float g=smoothstep(uMix*1.3-.3,uMix*1.3,fbm(P*3.+7.)*.9+.05);
+  vec4 a=one(uA,uAspA,P,melt+uMix*.9),b=one(uB,uAspB,P,melt+(1.-uMix)*.9);
+  return uMix<=0.?a:mix(b,a,g);
+}`;
+const QUAD=`#version 300 es
+out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,0,1);}`;
+
+const FLUID=COMMON+FRAME+`
+uniform sampler2D uPrev;in vec2 v;out vec4 o;
+void main(){
+  vec2 asp=vec2(uAspect,1.),P=(v-.5)*asp,r=P-CEN;
+  vec2 vel=curl(P*1.35+vec2(uT*.035,-uT*.05))*.085+curl(P*3.4-uT*.05)*.022;
+  vel+=normalize(r+1e-4)*.075*smoothstep(.12,.55,length(r));
+  vec2 d=P-uPtr;vel+=(uPtrV*.9+vec2(-d.y,d.x)*.9)*exp(-dot(d,d)*26.);
+  vec3 c=texture(uPrev,(P-vel*uDt)/asp+.5).rgb*exp(-uDt*.13);
+  vec4 f=framed(P,uSleep*.55);
+  vec3 ink=sat(f.rgb,1.55)*1.25;
+  c=mix(c,ink,f.a*(1.-exp(-uDt*5.)));
+  o=vec4(min(c,vec3(3.)),1);
+}`;
+const SHOW1=COMMON+FRAME+`
+uniform sampler2D uPrev;uniform vec2 uPx;in vec2 v;out vec4 o;
+void main(){
+  vec2 P=(v-.5)*vec2(uAspect,1.);
+  vec3 c=texture(uPrev,v).rgb;
+  float x=lum(texture(uPrev,v+vec2(uPx.x*2.,0)).rgb)-lum(texture(uPrev,v-vec2(uPx.x*2.,0)).rgb);
+  float y=lum(texture(uPrev,v+vec2(0,uPx.y*2.)).rgb)-lum(texture(uPrev,v-vec2(0,uPx.y*2.)).rgb);
+  vec3 n=normalize(vec3(-vec2(x,y)*5.,1.));
+  float sp=pow(max(dot(n,normalize(vec3(-.45,.6,.75))),0.),26.);
+  vec3 bg=c*(1.1+.5*(n.y))+sat(c,1.3)*sp*.9;
+  bg=bg/(1.+bg*.35);
+  vec4 f=framed(P,uSleep);
+  float keep=f.a*(1.-uSleep*.72);
+  vec3 col=mix(bg,f.rgb,keep);
+  col*=1.-.45*smoothstep(.22,-.02,v.y);
+  o=vec4(col+(hash(gl_FragCoord.xy)-.5)/255.,1);
+}`;
+const SHOW2=COMMON+`
+uniform vec2 uLight;in vec2 v;out vec4 o;
+vec2 cover(vec2 p,float a){vec2 s=uAspect>a?vec2(1.,a/uAspect):vec2(uAspect/a,1.);return (p-.5)*s+.5;}
+vec3 ph(vec2 p,float l,float g){
+  vec2 a=cover(p,uAspA),b=cover(p,uAspB);
+  vec3 A=textureLod(uA,vec2(a.x,1.-a.y),l).rgb;
+  if(uMix<=0.)return A;
+  return mix(textureLod(uB,vec2(b.x,1.-b.y),l).rgb,A,g);
+}
+void main(){
+  vec2 P=(v-.5)*vec2(uAspect,1.);
+  float g=smoothstep(uMix*1.3-.3,uMix*1.3,fbm(P*2.4+7.)*.9+.05);
+  float near=smoothstep(.5,.02,v.y),melt=uSleep+.8*sin(3.1416*uMix);
+  vec2 lean=uPtr/vec2(uAspect,1.);
+  vec2 q=(v-.5)*(.93-.02*sin(uT*.13))+.5;
+  q+=lean*mix(.012,-.045,near);
+  q+=curl(P*1.5+uT*.07)*melt*.075*(1.-.5*near);
+  vec3 c=ph(q,0.,g);
+  float L=lum(c);
+  c*=1.+smoothstep(.3,.85,L)*(vn(q*vec2(9.,5.)+vec2(uT*.7,-uT*.4))-.42)*.9;
+  // light pours out of the photo's own brightest lamps, blocked by the crowd
+  vec2 dir=(uLight-q)/26.;vec2 s=q+dir*hash(gl_FragCoord.xy);vec3 rays=vec3(0);float w=1.;
+  for(int i=0;i<26;i++){vec3 k=ph(s,2.5,g);rays+=k*smoothstep(.32,.8,max(k.r,max(k.g,k.b)))*w;w*=.955;s+=dir;}
+  rays/=15.;
+  float room=1.-.8*smoothstep(.12,.45,lum(ph(vec2(.5,.6),9.,g)));
+  rays*=room*(1.-.75*smoothstep(.35,.9,L));
+  float haze=fbm(vec2(P.x*1.7-uT*.06,P.y*2.4+uT*.025)+curl(P+uT*.04)*.25);
+  haze=smoothstep(.28,.8,haze);
+  vec3 glow=ph(q,6.,g);
+  float air=smoothstep(.0,.42,v.y);
+  c+=sat(rays,1.35)*(.25+.95*haze)*(.35+.65*air);
+  c+=sat(glow,1.6)*haze*.5*(.25+.75*air)*(1.-.7*smoothstep(.4,.95,L));
+  c=c/(1.+c*.22);
+  c*=1.-.5*smoothstep(.26,-.02,v.y);
+  o=vec4(c+(hash(gl_FragCoord.xy)-.5)/255.,1);
+}`;
+const PVS=COMMON+`
+uniform ivec2 uGrid;uniform float uPxH;out vec3 col;out float al;
+void main(){
+  vec2 g=(vec2(gl_VertexID%uGrid.x,gl_VertexID/uGrid.x)+.5)/vec2(uGrid);
+  float r=hash(g*91.7+.3);
+  vec3 a=textureLod(uA,vec2(g.x,1.-g.y),1.).rgb,b=textureLod(uB,vec2(g.x,1.-g.y),1.).rgb;
+  float k=smoothstep(r*.45,r*.45+.55,uMix);
+  vec3 c=mix(a,b,k);float asp=mix(uAspA,uAspB,k),L=max(c.r,max(c.g,c.b));
+  float H=max(1.02,uAspect/asp*.86);H=min(H,1.25);
+  vec3 p=vec3((g-.5)*vec2(asp,1.)*H,0.);
+  p.z=(L-.35)*.3+.03*sin(uT*.7+p.x*5.+p.y*3.);
+  float s=clamp(sin(3.1416*k)*1.1+uSleep*(.35+.65*r),0.,1.3);
+  vec2 cu=curl(p.xy*1.3+uT*.05),cv=curl(p.xy*2.7+r*2.-uT*.07);
+  p.xy+=cu*s*.42+cv*s*.14+curl(p.xy*2.+uT*.1)*.006;
+  p.z+=(r-.5)*s*1.1;
+  vec2 d=p.xy-uPtr;float push=exp(-dot(d,d)*30.)*smoothstep(0.,.25,length(uPtrV));p.z+=push*.2;p.xy+=vec2(-d.y,d.x)*push*.5;
+  float ya=uPtr.x*.32,pi_=-uPtr.y*.26;
+  p.xz=mat2(cos(ya),-sin(ya),sin(ya),cos(ya))*p.xz;p.yz=mat2(cos(pi_),-sin(pi_),sin(pi_),cos(pi_))*p.yz;
+  float w=1.7-p.z;
+  gl_Position=vec4(p.x*3.4/uAspect,p.y*3.4,0.,w);
+  gl_PointSize=clamp(uPxH/float(uGrid.y)*H*1.7*(.45+.95*L)*(1.7/w),1.,24.);
+  float tw=.8+.2*sin(uT*(.6+r*1.4)+r*40.);
+  col=sat(c,1.3)*(.35+1.1*L)*tw;al=smoothstep(.05,.16,L);
+}`;
+const PFS=`#version 300 es
+precision highp float;in vec3 col;in float al;out vec4 o;
+void main(){vec2 d=gl_PointCoord-.5;float a=smoothstep(.5,.12,length(d))*al;o=vec4(col*a*.78,1);}`;
+
+function prog(vs,fs){
+  const p=gl.createProgram();
+  for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){
+    const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS)){const l=gl.getShaderInfoLog(sh);fail('Shader error: '+l);console.error(l)}
+    gl.attachShader(p,sh);
+  }
+  gl.linkProgram(p);
+  if(!gl.getProgramParameter(p,gl.LINK_STATUS)){fail('Link error');console.error(gl.getProgramInfoLog(p))}
+  const u={};return{p,u:n=>u[n]??=gl.getUniformLocation(p,n)};
+}
+const P={fluid:prog(QUAD,FLUID),show1:prog(QUAD,SHOW1),show2:prog(QUAD,SHOW2),pts:prog(PVS,PFS)};
+gl.bindVertexArray(gl.createVertexArray());
+
+let W,H,buf=[];
+function target(w,h){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA16F,w,h,0,gl.RGBA,gl.HALF_FLOAT,null);
+  for(const k of [gl.TEXTURE_MIN_FILTER,gl.TEXTURE_MAG_FILTER])gl.texParameteri(gl.TEXTURE_2D,k,gl.LINEAR);
+  for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+  const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+  gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
+  return{t,f,w,h};
+}
+function resize(){
+  const d=Math.min(devicePixelRatio||1,1.5);
+  W=canvas.width=Math.max(2,Math.round(innerWidth*d));H=canvas.height=Math.max(2,Math.round(innerHeight*d));
+  buf.forEach(b=>{gl.deleteTexture(b.t);gl.deleteFramebuffer(b.f)});
+  const h=480,w=Math.max(2,Math.round(h*W/H));buf=[target(w,h),target(w,h)];
+}
+addEventListener('resize',resize);resize();
+
+const cache=new Map();
+function load(i){
+  if(cache.has(i))return cache.get(i);
+  const pr=new Promise((ok,no)=>{
+    const im=new Image();im.crossOrigin='anonymous';im.src=BASE+PHOTOS[i][0];
+    im.onerror=()=>no(new Error('Could not load '+PHOTOS[i][0]));
+    im.onload=()=>{
+      const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,im);gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);
+      for(const k of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,k,gl.CLAMP_TO_EDGE);
+      // brightest-lamp centroid in the upper part of the frame
+      const c=document.createElement('canvas');c.width=48;c.height=36;const x=c.getContext('2d');x.drawImage(im,0,0,48,36);
+      const d=x.getImageData(0,0,48,36).data;let sx=0,sy=0,s=1e-6;
+      for(let j=0;j<27;j++)for(let k=0;k<48;k++){const o=(j*48+k)*4,m=(Math.max(d[o],d[o+1],d[o+2])/255)**6;sx+=m*(k+.5)/48;sy+=m*(j+.5)/36;s+=m}
+      ok({t,asp:im.naturalWidth/im.naturalHeight,light:[sx/s,1-sy/s]});
+    };
+  });
+  cache.set(i,pr);return pr;
+}
+
+const hash=new URLSearchParams(location.hash.slice(1));
+let mode=+(hash.get('mode')||1),idx=+(hash.get('photo')||0)%PHOTOS.length;
+let A,B,mix=0,busy=false,sleep=0,forced=hash.get('sleep')==='1',lastMove=performance.now();
+const ptr=[0,0],aim=[0,0],vel=[0,0];
+function label(){$('title').textContent=PHOTOS[idx][1];$('sub').textContent=PHOTOS[idx][2]}
+function setMode(m){mode=m;document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===m)))}
+async function go(n){
+  if(busy)return;busy=true;const to=(idx+n+PHOTOS.length)%PHOTOS.length;
+  try{B=await load(to);mix=.0001;idx=to;label();load((to+1)%PHOTOS.length).catch(()=>{})}catch(e){fail(e.message);busy=false}
+}
+function setSleep(v){forced=v;$('sleep').setAttribute('aria-pressed',String(v));$('sleep').textContent=v?'Wake':'Sleep'}
+const stir=()=>{lastMove=performance.now()};
+addEventListener('pointermove',e=>{stir();aim[0]=(e.clientX/innerWidth-.5)*innerWidth/innerHeight;aim[1]=.5-e.clientY/innerHeight});
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(+b.dataset.mode));
+$('next').onclick=()=>go(1);$('prev').onclick=()=>go(-1);$('sleep').onclick=()=>setSleep(!forced);
+addEventListener('keydown',e=>{stir();
+  if('123'.includes(e.key))setMode(+e.key);
+  if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1);if(e.key==='s')setSleep(!forced)});
+
+function common(pr,dt,t){
+  gl.useProgram(pr.p);const f=(n,v)=>gl.uniform1f(pr.u(n),v);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,A.t);gl.uniform1i(pr.u('uA'),0);
+  gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,(B||A).t);gl.uniform1i(pr.u('uB'),1);
+  f('uAspA',A.asp);f('uAspB',(B||A).asp);f('uAspect',W/H);f('uT',t);f('uDt',dt);
+  const m=mix*mix*(3-2*mix);f('uMix',m);f('uSleep',sleep);
+  gl.uniform2f(pr.u('uPtr'),ptr[0],ptr[1]);gl.uniform2f(pr.u('uPtrV'),vel[0],vel[1]);
+}
+let last=performance.now(),T=20,frames=0;window.__stats={fps:0};let fpsT=last;
+function step(dt){
+  T+=dt;
+  for(const i of [0,1]){const p=ptr[i];ptr[i]+=(aim[i]-ptr[i])*(1-Math.exp(-dt*5));vel[i]=Math.max(-1.5,Math.min(1.5,(ptr[i]-p)/dt))}
+  const asleep=forced||(!calm&&!busy&&performance.now()-lastMove>9000);
+  sleep+=((asleep?1:0)-sleep)*(1-Math.exp(-dt*(asleep?.45:4)));
+  if(B&&mix>0){mix+=dt/(calm?.4:1.9);if(mix>=1){A=B;B=null;mix=0;busy=false}}
+  if(mode===1){
+    const [s,d]=buf;gl.bindFramebuffer(gl.FRAMEBUFFER,d.f);gl.viewport(0,0,d.w,d.h);
+    common(P.fluid,dt,T);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,s.t);gl.uniform1i(P.fluid.u('uPrev'),2);
+    gl.drawArrays(gl.TRIANGLES,0,3);buf.reverse();
+  }
+}
+function draw(dt){
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+  if(mode===1){common(P.show1,dt,T);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,buf[0].t);
+    gl.uniform1i(P.show1.u('uPrev'),2);gl.uniform2f(P.show1.u('uPx'),1/buf[0].w,1/buf[0].h);gl.drawArrays(gl.TRIANGLES,0,3)}
+  if(mode===2){common(P.show2,dt,T);const l=(B&&mix>.5?B:A).light;gl.uniform2f(P.show2.u('uLight'),l[0],l[1]);gl.drawArrays(gl.TRIANGLES,0,3)}
+  if(mode===3){
+    gl.clearColor(.012,.012,.016,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    common(P.pts,dt,T);const gx=innerWidth<700?240:400,gy=Math.round(gx*.75);
+    gl.uniform2i(P.pts.u('uGrid'),gx,gy);gl.uniform1f(P.pts.u('uPxH'),H);gl.drawArrays(gl.POINTS,0,gx*gy);gl.disable(gl.BLEND);
+  }
+  document.documentElement.style.setProperty('--year',Math.round(1979+71*Math.min(1,sleep*1.05+Math.sin(Math.PI*mix)*.5)));
+}
+function tick(now){
+  const dt=Math.min(.05,Math.max(.001,(now-last)/1000));last=now;
+  if(A){step(calm?dt*.15:dt);draw(dt);frames++;if(now-fpsT>1000){__stats.fps=Math.round(frames*1000/(now-fpsT));frames=0;fpsT=now}}
+  requestAnimationFrame(tick);
+}
+// lets a reviewer fast-forward when the page is in a background tab
+window.__run=(sec,o={})=>{if(o.mode)setMode(o.mode);if(o.sleep!=null)setSleep(o.sleep);stir();for(let i=0;i<sec*60;i++)step(1/60);draw(1/60);return{mode,photo:PHOTOS[idx][1],sleep:+sleep.toFixed(2),err:gl.getError()}};
+window.__photo=async i=>{A=await load(i);B=null;mix=0;busy=false;idx=i;label()};
+setMode(mode);setSleep(forced);label();
+load(idx).then(p=>{A=p;load((idx+1)%PHOTOS.length).catch(()=>{});requestAnimationFrame(tick)}).catch(e=>fail(e.message));
+</script>
+</body>
+</html>
