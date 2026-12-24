@@ -1,6 +1,16 @@
+# Editor and system files
 .idea/
+.vscode/
 .DS_Store
+
+# Environment files
 .env
-.env.local
+.env.*
+!.env.example
+
+# Dependencies and build output
 node_modules/
 dist/
+
+# Unpublished import work: photo tools keep downloads, drafts and Renditions here
+.photos/
