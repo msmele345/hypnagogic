@@ -7,14 +7,7 @@ import { privateDataIn } from './private-data.ts'
 import { prepareRenditions, type PreparedFile } from './renditions.ts'
 
 /** What the owner supplies. Everything except the description belongs to the whole Night. */
-export type Details = {
-  date: string
-  venue: string
-  city: string
-  artist?: string | undefined
-  event?: string | undefined
-  description: string
-}
+export type Details = Pick<Night, 'date' | 'venue' | 'city' | 'artist' | 'event'> & Pick<Photo, 'description'>
 
 export type Storage = {
   readOriginal(name: string): Promise<Buffer>
@@ -37,8 +30,16 @@ export async function addPhoto(
   const originalHash = createHash('sha256').update(original).digest('hex')
   const known = catalog.photos.find((photo) => photo.originalHash === originalHash)
 
-  const id = known?.id ?? newPhotoId(catalog, details)
-  const night = nightFor(catalog, details, known, id)
+  const existingNight = catalog.nights.find((night) =>
+    known ? night.id === known.nightId : night.date === details.date && night.venue === details.venue,
+  )
+  const named = { ...details, artist: details.artist ?? known?.artist ?? existingNight?.artist }
+  const id = known?.id ?? newPhotoId(catalog, named.date, titleOf(named, { ...existingNight, ...details }))
+  const shared = catalog.photos.some((photo) => photo.nightId === existingNight?.id && photo.id !== id)
+  const night =
+    existingNight && shared ? unchanged(existingNight, details) : nightFrom(details, existingNight, id)
+  const ownArtist = named.artist === night.artist ? undefined : named.artist
+
   const [prepared, light, takenAt] = await Promise.all([
     prepare(original),
     readLight(original),
@@ -46,7 +47,7 @@ export async function addPhoto(
   ])
 
   const files = new Map<string, Buffer>()
-  const name = (label: string | number, { bytes, extension, width, height }: PreparedFile): Rendition => {
+  const stage = (label: string | number, { bytes, extension, width, height }: PreparedFile): Rendition => {
     const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
     const file = `${id}-${label}.${hash}.${extension}`
     files.set(file, bytes)
@@ -59,14 +60,14 @@ export async function addPhoto(
     originalName,
     originalHash,
     ...(takenAt && { takenAt }),
-    ...(known?.artist && { artist: known.artist }),
+    ...(ownArtist && { artist: ownArtist }),
     description: details.description,
     width: prepared.width,
     height: prepared.height,
     renditions: {
-      avif: prepared.avif.map((file) => name(file.width, file)),
-      jpeg: name(prepared.jpeg.width, prepared.jpeg),
-      preview: name('preview', prepared.preview),
+      avif: prepared.avif.map((file) => stage(file.width, file)),
+      jpeg: stage(prepared.jpeg.width, prepared.jpeg),
+      preview: stage('preview', prepared.preview),
     },
     light: { ...light, ...(known?.light.borrowFrom && { borrowFrom: known.light.borrowFrom }) },
   }
@@ -85,12 +86,11 @@ export async function addPhoto(
   return updated
 }
 
-/** The Photo's own Night if it has one, or the Night at that Venue on that date, or a new one. */
-function nightFor(catalog: Catalog, details: Details, known: Photo | undefined, photoId: string): Night {
-  const { date, venue, city, artist, event } = details
-  const existing = catalog.nights.find((night) =>
-    known ? night.id === known.nightId : night.date === date && night.venue === venue,
-  )
+/** A Night with this Photo alone in it takes the details given, and keeps the ones left out. */
+function nightFrom(details: Details, existing: Night | undefined, photoId: string): Night {
+  const { date, venue, city } = details
+  const event = details.event ?? existing?.event
+  const artist = details.artist ?? existing?.artist
   return {
     id: existing?.id ?? `${date}-${slug(venue)}`,
     date,
@@ -102,8 +102,19 @@ function nightFor(catalog: Catalog, details: Details, known: Photo | undefined, 
   }
 }
 
-function newPhotoId(catalog: Catalog, details: Details): string {
-  const base = `${slug(titleOf({}, details))}-${details.date}`
+/** Adding one Photo must not rewrite what the others in its Night say. */
+function unchanged(night: Night, details: Details): Night {
+  for (const field of ['date', 'venue', 'city', 'event'] as const) {
+    const given = details[field]
+    if (given && given !== night[field]) {
+      throw new Error(`${night.id} has other Photos, and its ${field} is "${night[field] ?? ''}", not "${given}"`)
+    }
+  }
+  return night
+}
+
+function newPhotoId(catalog: Catalog, date: string, title: string): string {
+  const base = `${slug(title)}-${date}`
   const taken = new Set(catalog.photos.map(({ id }) => id))
   let id = base
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`

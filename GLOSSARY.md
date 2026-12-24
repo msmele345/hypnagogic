@@ -34,6 +34,10 @@ _Avoid_: Thumbnail, hero
 The complete record of every published **Night** and **Photo**.
 _Avoid_: Database, manifest, list
 
+**Light**:
+What a **Photo** gives the page: its three main colors, where its brightest lamps are, and whether it is a **Grey photo**.
+_Avoid_: Palette, theme
+
 ### Getting photos in
 
 **Original**:

@@ -39,12 +39,12 @@ const catalog: Catalog = existsSync(CATALOG)
 const updated = await addPhoto(
   catalog,
   originalName,
-  { date, venue, city, description, artist, event },
+  { date, venue, city, description, ...(artist && { artist }), ...(event && { event }) },
   azureStorage(),
 )
 writeFileSync(CATALOG, `${JSON.stringify(updated, null, 2)}\n`)
 
-const photo = updated.photos.find((entry) => entry.originalName === originalName)!
+const photo = updated.photos.findLast((entry) => entry.originalName === originalName)!
 console.log(`Added ${photo.id}`)
 console.table(
   [...photo.renditions.avif, photo.renditions.jpeg, photo.renditions.preview].map(({ file, width, height }) => ({

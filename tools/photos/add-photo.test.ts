@@ -110,3 +110,40 @@ test('an Original without a date taken is recorded without one', async () => {
   const { photos } = await addPhoto(EMPTY, 'scan.png', THALIA, storage)
   expect(photos[0]).not.toHaveProperty('takenAt')
 })
+
+test('a second Photo with a different Artist leaves the Night and its other Photos alone', async () => {
+  const { storage } = memoryStorage({
+    'IMG_1.jpg': await phoneOriginal(900, 600),
+    'IMG_2.jpg': await phoneOriginal(800, 600),
+  })
+  const first = await addPhoto(EMPTY, 'IMG_1.jpg', THALIA, storage)
+  const { nights, photos } = await addPhoto(first, 'IMG_2.jpg', { ...THALIA, artist: 'Lotus' }, storage)
+  expect(nights).toEqual(first.nights)
+  expect(photos[0]).toEqual(first.photos[0])
+  expect(photos[1]).toMatchObject({ id: 'lotus-2024-08-29', artist: 'Lotus' })
+})
+
+test('leaving out the Artist and Event keeps the ones the Night has', async () => {
+  const { storage } = memoryStorage({
+    'IMG_1.jpg': await phoneOriginal(900, 600),
+    'IMG_2.jpg': await phoneOriginal(800, 600),
+  })
+  const { artist: _artist, ...unnamed } = THALIA
+  const first = await addPhoto(EMPTY, 'IMG_1.jpg', { ...THALIA, event: 'Biscuits Weekend' }, storage)
+  expect((await addPhoto(first, 'IMG_1.jpg', unnamed, storage)).nights).toEqual(first.nights)
+
+  const second = await addPhoto(first, 'IMG_2.jpg', unnamed, storage)
+  expect(second.nights).toEqual(first.nights)
+  expect(second.photos[1]!.id).toBe('the-disco-biscuits-2024-08-29-2')
+})
+
+test('refuses to change a Night that other Photos share, naming the field', async () => {
+  const { storage, published } = memoryStorage({
+    'IMG_1.jpg': await phoneOriginal(900, 600),
+    'IMG_2.jpg': await phoneOriginal(800, 600),
+  })
+  const first = await addPhoto(EMPTY, 'IMG_1.jpg', THALIA, storage)
+  published.clear()
+  await expect(addPhoto(first, 'IMG_2.jpg', { ...THALIA, city: 'Boston' }, storage)).rejects.toThrow(/city/)
+  expect(published.size).toBe(0)
+})

@@ -43,3 +43,6 @@ Dates come from the files. Everything else is a guess from the filename, for the
 ## Found along the way
 
 Anything noticed during one ticket that belongs to another, one line each.
+
+- 15: `photos:add` recognizes a Photo by its Original's hash, so a full-size replacement under the same name would become a second Photo with a new link.
+- 04: only `2024_phish-2` and `2024_arc_expansions2` come out Grey when all 20 Originals are read, matching the table above.
