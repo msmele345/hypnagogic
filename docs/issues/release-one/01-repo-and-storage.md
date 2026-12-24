@@ -6,12 +6,12 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** in-review
 
-- [ ] **Owner:** an Azure container named `originals` exists in the storage account, with its access level set to Private.
-- [ ] A git repo on `main`, ignoring environment files, editor and system files, build output, and unpublished import work.
-- [ ] Every file is scanned for keys, tokens, passwords and personal details before the first push.
-- [ ] The public GitHub repo `hypnagogic` exists and holds the planning docs.
-- [ ] A container named `photos` exists, where a file can be opened by its link and the contents can't be listed.
-- [ ] The first 20 Photos are copied from `sa1` into `originals`. All 20 match byte for byte, and `sa1` is unchanged.
-- [ ] Checked while signed out of Azure: `originals` refuses both listing and opening a file; `photos` refuses listing and opens a test file, which is then removed.
+- [X] **Owner:** an Azure container named `originals` exists in the storage account, with its access level set to Private.
+- [X] A git repo on `main`, ignoring environment files, editor and system files, build output, and unpublished import work.
+- [X] Every file is scanned for keys, tokens, passwords and personal details before the first push.
+- [X] The public GitHub repo `hypnagogic` exists and holds the planning docs.
+- [X] A container named `photos` exists, where a file can be opened by its link and the contents can't be listed.
+- [X] The first 20 Photos are copied from `sa1` into `originals`. All 20 match byte for byte, and `sa1` is unchanged.
+- [X] Checked while signed out of Azure: `originals` refuses both listing and opening a file; `photos` refuses listing and opens a test file, which is then removed.
