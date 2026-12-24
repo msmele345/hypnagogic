@@ -10,7 +10,7 @@ Use `2024_biscuits_thalia.jpg`. Its thin, saturated lasers are the hardest test 
 
 **Status:** in-review
 
-- [ ] The app uses the stack named in the spec, and every pull request runs types, tests and build, and gets a Vercel preview.
+- [X] The app uses the stack named in the spec, and every pull request runs types, tests and build, and gets a Vercel preview.
 - [X] A command prepares one named Original: every Rendition size in the spec, never larger than the Original, with Display P3 color kept.
 - [X] The same command records the Photo's light: three main colors, where the brightest lamps are, and whether it is a Grey photo.
 - [X] Test-first: an Original containing GPS and device data produces Renditions with neither, and the command stops if any survives.
