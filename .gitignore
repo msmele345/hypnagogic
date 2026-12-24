@@ -14,3 +14,7 @@ dist/
 
 # Unpublished import work: photo tools keep downloads, drafts and Renditions here
 .photos/
+
+# Browser test output
+test-results/
+playwright-report/
