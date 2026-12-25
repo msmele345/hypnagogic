@@ -6,7 +6,7 @@ import { parseCatalog, type Catalog } from '../../src/catalog/parse.ts'
 import { readDraft, writeDraft, type Draft } from './draft.ts'
 import { importBatch } from './import-batch.ts'
 import { phoneOriginal, plain } from './originals.fixture.ts'
-import { publishBatch, type CatalogFile, type RenditionStorage } from './publish-batch.ts'
+import { publishBatch, type CatalogFile, type PublicRendition, type RenditionStorage } from './publish-batch.ts'
 
 let folder: string
 beforeEach(async () => {
@@ -28,7 +28,7 @@ function memoryCatalog(): CatalogFile & { catalog: Catalog } {
 
 /** Answers the way Azure does: a file is there whole or not at all, and never replaced. */
 function memoryStorage() {
-  const files = new Map<string, Awaited<ReturnType<RenditionStorage['openRendition']>>>()
+  const files = new Map<string, PublicRendition>()
   const storage: RenditionStorage = {
     async publishRendition(file, bytes) {
       if (files.has(file)) return
@@ -118,7 +118,7 @@ async function oneReady(catalog: Catalog) {
   await describe(withDetails(THALIA))
 }
 
-test.each<[string, Partial<Awaited<ReturnType<RenditionStorage['openRendition']>>> | 'missing', RegExp]>([
+test.each<[string, Partial<PublicRendition> | 'missing', RegExp]>([
   ['is missing', 'missing', /404/],
   ['arrived damaged', { bytes: Buffer.from('half a pic') }, /\.jpg.*not the picture/],
   ['is served as a download', { contentType: 'application/octet-stream' }, /\.jpg.*application\/octet-stream/],
@@ -287,4 +287,87 @@ test('never publishes a Rendition that is not the one the import checked', async
   await expect(publishBatch(catalog, storage, folder)).rejects.toThrow(/\.avif has gone[^]*photos:import/)
   expect(files.size).toBe(0)
   expect(catalog.catalog.photos).toEqual([])
+})
+
+test('a later Photo never joins a Night whose date was corrected', async () => {
+  const first = { 'IMG_1.jpg': await phoneOriginal(60, 40, '2024:08:29 23:09:37') }
+  const both = { ...first, 'IMG_2.jpg': await phoneOriginal(61, 40, '2024:08:29 21:00:00') }
+  const needsEverything = /IMG_2\.jpg +Venue, city$/
+  const describeAll = (draft: Draft) => {
+    for (const photo of draft.photos) photo.description = 'Lasers.'
+  }
+
+  // Corrected in the Draft, before publishing.
+  const catalog = memoryCatalog()
+  const { storage } = memoryStorage()
+  await importing(catalog.catalog, first)
+  await describe(withDetails({ ...THALIA, date: '2024-08-28' }))
+  await importing(catalog.catalog, both)
+  await describe(describeAll)
+  await expect(publishBatch(catalog, storage, folder)).rejects.toThrow(needsEverything)
+
+  // Corrected in the Catalog, after publishing.
+  await rm(join(folder, 'draft.json'))
+  await importing(catalog.catalog, first)
+  await describe(withDetails(THALIA))
+  await publishBatch(catalog, storage, folder)
+  catalog.catalog.nights[0]!.date = '2024-08-28'
+  await importing(catalog.catalog, both)
+  await describe(describeAll)
+  await expect(publishBatch(catalog, storage, folder)).rejects.toThrow(needsEverything)
+})
+
+test('keeps the chosen Cover when two proposed Nights turn out to be one', async () => {
+  const catalog = memoryCatalog()
+  await importing(catalog.catalog, {
+    'a scan.jpg': await plain(62, 40).jpeg().toBuffer(),
+    'IMG_1.jpg': await phoneOriginal(60, 40, '2024:08:29 21:00:00'),
+    'IMG_2.jpg': await phoneOriginal(61, 40, '2024:08:29 23:09:37'),
+  })
+  await describe((draft) => {
+    withDetails({ ...THALIA, date: '2024-08-29' })(draft)
+    const chosen = draft.photos.find(({ originalName }) => originalName === 'IMG_2.jpg')!
+    draft.nights.find(({ id }) => id === chosen.nightId)!.coverHash = chosen.originalHash
+  })
+  await publishBatch(catalog, memoryStorage().storage, folder)
+  const { nights, photos } = catalog.catalog
+  expect(nights).toHaveLength(1)
+  expect(photos.find(({ id }) => id === nights[0]!.coverId)?.originalName).toBe('IMG_2.jpg')
+})
+
+test('a Photo waiting for a Night still has one after an uncommitted Catalog is discarded', async () => {
+  const catalog = memoryCatalog()
+  const { storage } = memoryStorage()
+  const first = { 'IMG_1.jpg': await phoneOriginal(60, 40, '2024:08:29 21:00:00') }
+  const both = { ...first, 'IMG_2.jpg': await phoneOriginal(61, 40, '2024:08:29 23:09:37') }
+  await importing(catalog.catalog, first)
+  await describe(withDetails(THALIA))
+  await publishBatch(catalog, storage, folder)
+  await importing(catalog.catalog, both)
+  await describe(withDetails({}))
+
+  catalog.catalog = { nights: [], photos: [] }
+  await importing(catalog.catalog, both)
+  await publishBatch(catalog, storage, folder)
+  expect(catalog.catalog.nights).toMatchObject([{ id: '2024-08-29-thalia-hall', ...THALIA }])
+  expect(catalog.catalog.photos).toHaveLength(2)
+})
+
+test('never overwrites an edit made to the Catalog while it was publishing', async () => {
+  const catalog = memoryCatalog()
+  const { storage } = memoryStorage()
+  await oneReady(catalog.catalog)
+  await publishBatch(catalog, storage, folder)
+  await importing(catalog.catalog, { 'IMG_2.jpg': await phoneOriginal(61, 40, '2024:12:29 22:10:00') })
+  await describe((draft) => Object.assign(draft.nights.at(-1)!, THALIA) && withDetails({})(draft))
+  const editing: RenditionStorage = {
+    ...storage,
+    async publishRendition(file, bytes) {
+      catalog.catalog.nights[0]!.city = 'Boston'
+      return storage.publishRendition(file, bytes)
+    },
+  }
+  await expect(publishBatch(catalog, editing, folder)).rejects.toThrow(/Catalog changed[^]*again/)
+  await publishBatch(catalog, storage, folder)
+  expect(catalog.catalog.nights.map(({ city }) => city)).toEqual(['Boston', 'Chicago'])
 })

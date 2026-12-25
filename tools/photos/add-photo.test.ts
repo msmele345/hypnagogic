@@ -147,3 +147,14 @@ test('refuses to change a Night that other Photos share, naming the field', asyn
   await expect(addPhoto(first, 'IMG_2.jpg', { ...THALIA, city: 'Boston' }, storage)).rejects.toThrow(/city/)
   expect(published.size).toBe(0)
 })
+
+test('a Night on the old date of a corrected one gets its own link', async () => {
+  const { storage } = memoryStorage({
+    'IMG_1.jpg': await phoneOriginal(900, 600),
+    'IMG_2.jpg': await phoneOriginal(800, 600),
+  })
+  const first = await addPhoto(EMPTY, 'IMG_1.jpg', THALIA, storage)
+  first.nights[0]!.date = '2024-08-28'
+  const { nights } = await addPhoto(first, 'IMG_2.jpg', THALIA, storage)
+  expect(nights).toMatchObject([first.nights[0]!, { id: '2024-08-29-thalia-hall-2', date: '2024-08-29' }])
+})

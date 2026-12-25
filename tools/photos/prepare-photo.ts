@@ -58,6 +58,9 @@ export async function stopIfPrivate(files: PreparedPhoto['files']): Promise<void
   }
 }
 
+/** Every Rendition of one Photo. */
+export const renditionsOf = ({ renditions: { avif, jpeg, preview } }: Pick<Photo, 'renditions'>) => [...avif, jpeg, preview]
+
 /** What a Rendition's file name says about its bytes. */
 export const contentHash = (bytes: Buffer) => sha256(bytes).slice(0, 16)
 

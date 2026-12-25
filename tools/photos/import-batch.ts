@@ -2,8 +2,9 @@ import { access, mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { Catalog, Light, Photo } from '../../src/catalog/parse.ts'
 import { nightDateOf } from '../../src/catalog/photos.ts'
-import { readDraft, writeDraft, type Draft } from './draft.ts'
-import { preparePhoto, sha256, stopIfPrivate, type PreparedPhoto } from './prepare-photo.ts'
+import { unusedId } from './add-photo.ts'
+import { readDraft, unpublishedIn, writeDraft, type Draft } from './draft.ts'
+import { preparePhoto, renditionsOf, sha256, stopIfPrivate, type PreparedPhoto } from './prepare-photo.ts'
 import { prepareRenditions } from './renditions.ts'
 
 /** The private container. There is no way to change it from here. */
@@ -56,6 +57,12 @@ export async function importBatch(
   }
   const renditions = join(folder, 'renditions')
   await mkdir(renditions, { recursive: true })
+
+  // Their Night was only in a Catalog that has since been discarded.
+  const stranded = draft.photos.filter(({ nightId }) => ![...catalog.nights, ...draft.nights].some(({ id }) => id === nightId))
+  for (const photo of stranded) {
+    await save(withNew({ ...draft, photos: draft.photos.filter((other) => other !== photo) }, catalog, photo))
+  }
 
   const added: string[] = []
   const skipped: LeftOut[] = []
@@ -113,8 +120,7 @@ export async function importBatch(
     }
   }
 
-  const published = new Set(catalog.photos.map(({ originalHash }) => originalHash))
-  const unpublished = draft.photos.filter(({ originalHash }) => !published.has(originalHash))
+  const unpublished = unpublishedIn(draft, catalog).photos
   const here = unpublished.filter(({ originalHash }) => seen.has(originalHash))
   const missing = unpublished.filter(({ originalHash }) => !seen.has(originalHash))
   return {
@@ -128,8 +134,8 @@ export async function importBatch(
 
 type DraftPhoto = Draft['photos'][number]
 
-const hasRenditions = async ({ renditions: { avif, jpeg, preview } }: DraftPhoto, folder: string) => {
-  const found = await Promise.allSettled([...avif, jpeg, preview].map(({ file }) => access(join(folder, file))))
+const hasRenditions = async (photo: DraftPhoto, folder: string) => {
+  const found = await Promise.allSettled(renditionsOf(photo).map(({ file }) => access(join(folder, file))))
   return found.every(({ status }) => status === 'fulfilled')
 }
 
@@ -141,11 +147,15 @@ const withChanged = (draft: Draft, changed: DraftPhoto): Draft => ({
   photos: draft.photos.map((photo) => (photo.originalHash === changed.originalHash ? changed : photo)),
 })
 
-/** A Photo joins the Night of its date. One without a date gets a Night of its own until the owner supplies it. */
+/**
+ * A Photo joins the Night of its date, unless all that Night's Photos are published and the Catalog has
+ * since corrected its date. One without a date gets a Night of its own until the owner supplies it.
+ */
 function withNew(draft: Draft, catalog: Catalog, photo: Omit<DraftPhoto, 'nightId'>): Draft {
   const date = photo.takenAt && nightDateOf(photo.takenAt)
-  const sameDate = date && [...catalog.nights, ...draft.nights].find((night) => night.date === date)
-  const night = sameDate || { id: date ?? `undated-${photo.originalHash.slice(0, 16)}`, ...(date && { date }) }
+  const sameDate = date && [...catalog.nights, ...unpublishedIn(draft, catalog).nights].find((night) => night.date === date)
+  const id = unusedId(date ?? `undated-${photo.originalHash.slice(0, 16)}`, draft.nights)
+  const night = sameDate || { id, ...(date && { date }) }
   return {
     nights: sameDate ? draft.nights : [...draft.nights, night],
     photos: [...draft.photos, { ...photo, nightId: night.id }],
