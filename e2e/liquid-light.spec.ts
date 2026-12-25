@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import { mostFlashesInOneSecond, type Reading } from './flashes.ts'
+import { loaded } from './page.ts'
 
 type Box = { x: number; y: number; width: number; height: number }
 type Rgb = { r: number; g: number; b: number }
@@ -33,9 +34,14 @@ async function play(page: Page, milliseconds: number) {
   }
 }
 
+/** Each screen value from 0 to 255 in linear light, for working out relative luminance. */
+const LINEAR = Array.from({ length: 256 }, (_, value) =>
+  value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4,
+)
+
 /** Relative luminance of the light, over a grid of 16 by 10 patches. */
 const brightness = (page: Page) =>
-  page.locator('.light canvas').evaluate((light: HTMLCanvasElement) => {
+  page.locator('.light canvas').evaluate((light: HTMLCanvasElement, linear) => {
     // Picks out single pixels. Letting the browser shrink the picture would blend them before they are
     // in linear light, which makes small changes near black look like flashes.
     const [columns, rows, each] = [16, 10, 10]
@@ -44,9 +50,6 @@ const brightness = (page: Page) =>
     picked.imageSmoothingEnabled = false
     picked.drawImage(light, 0, 0, width, height)
     const { data } = picked.getImageData(0, 0, width, height)
-    const linear = Array.from({ length: 256 }, (_, value) =>
-      value <= 10 ? value / 255 / 12.92 : ((value / 255 + 0.055) / 1.055) ** 2.4,
-    )
     const patches = Array.from({ length: columns * rows }, () => 0)
     for (let i = 0; i < width * height; i++) {
       const patch = Math.floor(i / width / each) * columns + Math.floor((i % width) / each)
@@ -54,7 +57,7 @@ const brightness = (page: Page) =>
       patches[patch]! += (0.2126 * r + 0.7152 * g + 0.0722 * b) / each ** 2
     }
     return patches
-  })
+  }, LINEAR)
 
 async function pixels(page: Page, clip?: Box) {
   return sharp(await page.screenshot({ clip })).removeAlpha().raw().toBuffer()
@@ -83,7 +86,7 @@ const colorsIn = (data: Buffer): Rgb[] =>
   Array.from({ length: data.length / 3 }, (_, i) => ({ r: data[i * 3]!, g: data[i * 3 + 1]!, b: data[i * 3 + 2]! }))
 
 /** Replaces every Rendition with a picture made of these colors, side by side. */
-async function usePhoto(page: Page, ...colors: Rgb[]) {
+async function replacePhoto(page: Page, ...colors: Rgb[]) {
   const width = 800 / colors.length
   const body = await sharp({ create: { width: 800, height: 600, channels: 3, background: colors[0]! } })
     .composite(
@@ -128,11 +131,7 @@ async function worstContrast(page: Page) {
   let brightest = 0
   for (const line of lines) {
     for (const { r, g, b } of colorsIn(await pixels(page, line))) {
-      const [red, green, blue] = [r, g, b].map((value) => {
-        const channel = value / 255
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4
-      }) as [number, number, number]
-      brightest = Math.max(brightest, 0.2126 * red + 0.7152 * green + 0.0722 * blue)
+      brightest = Math.max(brightest, 0.2126 * LINEAR[r]! + 0.7152 * LINEAR[g]! + 0.0722 * LINEAR[b]!)
     }
   }
   return 1.05 / (brightest + 0.05)
@@ -152,21 +151,19 @@ test('the light takes over without changing the Photo', async ({ page, browser }
   const plain = await context.newPage()
   await withoutWebGL2(plain)
   await plain.goto('/')
-  await expect
-    .poll(() => plain.getByRole('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-    .toBeTruthy()
+  await loaded(plain)
   const box = (await plain.getByRole('img').boundingBox())!
 
   await openLit(page)
   expect(await page.getByRole('img').boundingBox()).toEqual(box)
-  // The outermost pixel is where the light and the Photo meet.
+  // The light laps over the outermost pixels. The tests of where they meet cover those.
   const inside = { x: box.x + 2, y: box.y + 2, width: box.width - 4, height: box.height - 4 }
   expect(biggestChange(await pixels(plain, inside), await pixels(page, inside))).toBeLessThanOrEqual(ROUNDING)
   await context.close()
 })
 
 test('every color in the light comes from the Photo', async ({ page }) => {
-  await usePhoto(page, { r: 220, g: 0, b: 0 }, { r: 0, g: 0, b: 220 })
+  await replacePhoto(page, { r: 220, g: 0, b: 0 }, { r: 0, g: 0, b: 220 })
   await openLit(page)
   await play(page, 1000)
   const colors = colorsIn(await pixels(page, await above(page)))
@@ -176,10 +173,39 @@ test('every color in the light comes from the Photo', async ({ page }) => {
   expect(highest(colors.map(({ r, g, b }) => (g - 2) / Math.max(r, b, 1)))).toBeLessThan(0.15)
 })
 
+test('the light of a colorless Photo has no color', async ({ page }) => {
+  await replacePhoto(page, { r: 60, g: 60, b: 60 }, { r: 200, g: 200, b: 200 })
+  await openLit(page)
+  const colors = colorsIn(await pixels(page, await above(page)))
+  expect(highest(colors.map(({ r }) => r))).toBeGreaterThan(50)
+  expect(highest(colors.map(({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b)))).toBeLessThanOrEqual(ROUNDING)
+})
+
+for (const missing of [[], ['drawingBufferColorSpace', 'unpackColorSpace']]) {
+  test(`the light meets the Photo in the Photo’s own color, ${missing.length ? 'without' : 'with'} Display P3`, async ({ page }) => {
+    await page.addInitScript((names) => {
+      for (const name of names) Reflect.deleteProperty(WebGL2RenderingContext.prototype, name)
+    }, missing)
+    const photo = { r: 200, g: 60, b: 120 }
+    await replacePhoto(page, photo)
+    await openLit(page)
+    const box = (await page.getByRole('img').boundingBox())!
+    const seams = [
+      { x: Math.floor(box.x) - 1, y: Math.floor(box.y + box.height / 2), width: 4, height: 1 },
+      { x: Math.floor(box.x + box.width / 2), y: Math.floor(box.y) - 1, width: 1, height: 4 },
+    ]
+    for (const seam of seams) {
+      for (const { r, g, b } of colorsIn(await pixels(page, seam))) {
+        expect(Math.max(Math.abs(r - photo.r), Math.abs(g - photo.g), Math.abs(b - photo.b))).toBeLessThan(8)
+      }
+    }
+  })
+}
+
 test('the light is drawn in Display P3, and is the same color without it', async ({ page, browser }, { project }) => {
   const photo = { r: 200, g: 60, b: 120 }
   const lightOf = async (target: Page) => {
-    await usePhoto(target, photo)
+    await replacePhoto(target, photo)
     await openLit(target)
     const { channels } = await sharp(await target.screenshot({ clip: await above(target) })).stats()
     const [r, g, b] = channels.map(({ mean }) => mean) as [number, number, number]
@@ -214,9 +240,7 @@ test('the light is drawn in Display P3, and is the same color without it', async
 test('without WebGL2, the Photo is on a motionless wash', async ({ page }) => {
   await withoutWebGL2(page)
   await page.goto('/')
-  await expect
-    .poll(() => page.getByRole('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-    .toBeTruthy()
+  await loaded(page)
   await page.evaluate(() => document.fonts.ready)
   expect(average(await pixels(page, await above(page)))).toBeGreaterThan(5)
   const before = await pixels(page)
@@ -315,7 +339,7 @@ test('brightness never flashes more than three times a second, however hard it i
   test.slow()
   // Hard black and white edges are the most a Photo can flicker.
   const [black, white] = [{ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 }]
-  await usePhoto(page, black, white, black, white, black, white, black, white)
+  await replacePhoto(page, black, white, black, white, black, white, black, white)
   await openLit(page)
   const { width, height } = page.viewportSize()!
   const patches: Reading[][] = Array.from({ length: 160 }, () => [])
@@ -329,7 +353,7 @@ test('brightness never flashes more than three times a second, however hard it i
 })
 
 test('text keeps a contrast of at least 4.5 to 1, even over the brightest Photo', async ({ page }) => {
-  await usePhoto(page, { r: 255, g: 255, b: 255 })
+  await replacePhoto(page, { r: 255, g: 255, b: 255 })
   await openLit(page)
   const caption = (await page.locator('.caption').boundingBox())!
   for (let i = 0; i < 4; i++) {

@@ -1,11 +1,7 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
+import { loaded } from './page.ts'
 
 const RENDITIONS = 'https://reactblob1.blob.core.windows.net/photos/'
-
-const loaded = (page: Page) =>
-  expect
-    .poll(() => page.getByRole('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-    .toBeTruthy()
 
 test('shows the complete Photo, never cropped or stretched', async ({ page }) => {
   await page.goto('/')
@@ -34,6 +30,17 @@ test('the Photo and its title are in view together', async ({ page }) => {
   await loaded(page)
   await expect(page.getByRole('img')).toBeInViewport({ ratio: 0.99 })
   await expect(page.getByRole('heading', { level: 1 })).toBeInViewport({ ratio: 0.99 })
+})
+
+test('long text never makes the page scroll sideways', async ({ page }) => {
+  await page.goto('/')
+  await loaded(page)
+  await page.locator('.caption p').first().evaluate((venue) => (venue.textContent = 'A Venue With a Long Name, '.repeat(8)))
+  const { page: width, window } = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    window: document.documentElement.clientWidth,
+  }))
+  expect(width).toBe(window)
 })
 
 test('the Photo’s space is reserved before it loads', async ({ page }) => {

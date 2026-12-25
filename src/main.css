@@ -2,6 +2,8 @@
   color-scheme: dark;
   background: #000;
   color: #fff;
+  /* Dragging a finger through the light must not pull the page down to reload it. */
+  overscroll-behavior: none;
   font-family: 'Familjen Grotesk Variable', system-ui, sans-serif;
 }
 

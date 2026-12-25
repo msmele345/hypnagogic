@@ -124,7 +124,7 @@ uniform float uPixel;    // the size of one pixel
 void main() {
   vec2 p = place();
   float d = outside(p);
-  if (d < -uPixel) { result = vec4(0); return; }
+  if (d < -2. * uPixel) { result = vec4(0); return; }
 
   vec3 color = toScreen(texture(uGlow, uv).rgb);
   const float REACH = .035;
@@ -136,6 +136,7 @@ void main() {
     color = mix(edge, color, smoothstep(0., 1., torn));
   }
   color += (hash(gl_FragCoord.xy) - .5) / 255.;
-  float cover = smoothstep(-uPixel, 0., d);
+  // The Photo can end partway through a pixel, where the wash would show as a faint line. Lap over it.
+  float cover = smoothstep(-2. * uPixel, -uPixel, d);
   result = vec4(max(color, 0.) * cover, cover);
 }`

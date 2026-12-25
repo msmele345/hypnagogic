@@ -1,5 +1,6 @@
 import type { Photo } from '../catalog/parse.ts'
 import { renditionUrl } from '../catalog/rendition-url.ts'
+import type { LightStageProps } from './LightStage.tsx'
 import { GLOW, INK, PAGE, VERTEX } from './shaders.ts'
 
 /** Rows of ink. It is soft, so it doesn't need the screen's own resolution. */
@@ -11,13 +12,17 @@ const LONGEST_STEP = 0.05
 /** How fast a pointer can pull the ink, in page heights a second. */
 const FASTEST_PULL = 1.5
 
-type Reports = { onFirstFrame: () => void; onLostGpu: () => void }
+type Point = [x: number, y: number]
 
 /**
- * Pours the Photo's light over the page from the edges of `frame`, which is where the Photo is.
+ * Pours the Photo's light over the page from the edges of `photoBox`, the element the Photo fills.
  * Does nothing if the browser can't draw it. Returns a function that stops and frees everything.
  */
-export function startLiquidLight(frame: HTMLElement, photo: Photo, { onFirstFrame, onLostGpu }: Reports): () => void {
+export function startLiquidLight(
+  photoBox: HTMLElement,
+  photo: Photo,
+  { onFirstFrame, onLostGpu }: Pick<LightStageProps, 'onFirstFrame' | 'onLostGpu'>,
+): () => void {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' })
   if (!gl) return () => {}
@@ -38,12 +43,12 @@ export function startLiquidLight(frame: HTMLElement, photo: Photo, { onFirstFram
     },
     { signal },
   )
-  frame.append(canvas)
+  photoBox.append(canvas)
 
   loadPhoto(photo)
     .then((picture) => {
       if (signal.aborted) return
-      const draw = prepare(gl, canvas, frame, picture)
+      const draw = prepare(gl, canvas, photoBox, picture)
       const pointer = followPointer(signal)
       whileVisible(signal, onFirstFrame, (step) => draw(step, pointer(step)))
     })
@@ -92,15 +97,15 @@ function whileVisible(signal: AbortSignal, onFirstFrame: () => void, draw: (step
   update()
 }
 
-type Pointer = { at: [number, number]; pull: [number, number] }
+type Pointer = { at: Point; pull: Point }
 
 /** Follows a mouse, pen or finger smoothly. Positions are in page heights. */
 function followPointer(signal: AbortSignal): (step: number) => Pointer {
-  let target: [number, number] | undefined
-  let at: [number, number] = [0, 0]
+  let target: Point | undefined
+  let at: Point = [0, 0]
 
   const move = ({ clientX, clientY }: { clientX: number; clientY: number }) => {
-    const here: [number, number] = [clientX / innerHeight, clientY / innerHeight]
+    const here: Point = [clientX / innerHeight, clientY / innerHeight]
     // A pointer that has just arrived pulls nothing until it moves.
     if (!target) at = here
     target = here
@@ -128,7 +133,7 @@ function followPointer(signal: AbortSignal): (step: number) => Pointer {
 }
 
 /** Sets up the GPU, and returns a function that draws one frame. Throws if this GPU can't. */
-function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, frame: HTMLElement, picture: HTMLImageElement) {
+function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, photoBox: HTMLElement, picture: HTMLImageElement) {
   // Either one lets the ink hold values finer and brighter than a screen's. Phones often have only the second.
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
     throw new Error('This GPU has no float buffers')
@@ -161,7 +166,7 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, frame: H
     time += step
 
     const page = canvas.getBoundingClientRect()
-    const box = frame.getBoundingClientRect()
+    const box = photoBox.getBoundingClientRect()
     const use = (name: keyof typeof programs, target: Target | null) => {
       const { handle, uniform } = programs[name]
       gl.useProgram(handle)

@@ -4,6 +4,8 @@
   display: grid;
   place-items: center;
   padding: 1rem;
+  /* The shade under the text reaches past a narrow page. */
+  overflow-x: clip;
 
   /* The wash: the Photo's own three colors, dimmed so the Photo stays the brightest thing here. */
   --light-1: rgb(var(--color-1));

@@ -19,21 +19,21 @@ export type LightStageProps = {
 
 /**
  * Lights the page with a Photo. Put it in the same box as the Photo: the light pours from the edges of
- * that box and covers everything outside it. The only code that touches WebGL (ADR 0001).
+ * that box and covers everything outside it. Only this folder touches WebGL (ADR 0001).
  */
 export function LightStage({ photo, quality, onFirstFrame, onLostGpu }: LightStageProps) {
-  const frame = useRef<HTMLDivElement>(null)
+  const box = useRef<HTMLDivElement>(null)
   const drewFirstFrame = useEffectEvent(onFirstFrame)
   const lostGpu = useEffectEvent(onLostGpu)
   const still = quality === 'still'
 
   useEffect(() => {
     if (still) return
-    return startLiquidLight(frame.current!, photo, {
+    return startLiquidLight(box.current!, photo, {
       onFirstFrame: () => drewFirstFrame(),
       onLostGpu: () => lostGpu(),
     })
   }, [photo, still])
 
-  return <div ref={frame} className="light-stage" aria-hidden="true" />
+  return <div ref={box} className="light-stage" aria-hidden="true" />
 }
