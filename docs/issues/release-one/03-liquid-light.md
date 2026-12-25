@@ -17,4 +17,4 @@ The prototype in `prototypes/` shows the intended look. Rebuild it as tested cod
 - [X] Without WebGL2, the page shows the sharp Photo on a motionless wash of its three main colors.
 - [X] Drawing stops while the tab is hidden and resumes without a jump.
 - [X] A browser test proves the real `LightStage` draws, that brightness never flashes more than three times a second, and that text keeps a contrast of at least 4.5 to 1.
-- [ ] **Owner:** on your computer and phone, it looks at least as good as the prototype.
+- [X] **Owner:** on your computer and phone, it looks at least as good as the prototype.
