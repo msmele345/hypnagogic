@@ -70,13 +70,14 @@ uniform vec2 uPull;      // how fast the pointer is moving
 
 void main() {
   vec2 p = place();
+  vec2 drift = swirl(p * 1.35 + vec2(uTime * .035, uTime * .05));
   // The Photo's own light, out of focus and reflected across the page. The ink starts as this and
   // slowly settles back to it, so no part of the page goes black.
-  vec3 settled = saturate(photo(p + swirl(p * 1.35 + uTime * .03) * .1, 5.), 1.55) * .8;
+  vec3 settled = saturate(photo(p + drift * .1, 5.), 1.55) * .8;
   if (uFirst) { result = vec4(settled, 1); return; }
 
   float d = outside(p);
-  vec2 flow = swirl(p * 1.35 + vec2(uTime * .035, uTime * .05)) * .085 + swirl(p * 3.4 - uTime * .05) * .022;
+  vec2 flow = drift * .085 + swirl(p * 3.4 - uTime * .05) * .022;
   flow += normalize(p - uBox.xy - uBox.zw * .5 + 1e-4) * .075 * smoothstep(-.12, .1, d);
   vec2 away = p - uPointer;
   flow += (uPull + vec2(-away.y, away.x) * length(uPull)) * .9 * exp(-dot(away, away) * 26.);
