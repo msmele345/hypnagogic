@@ -4,21 +4,68 @@
   display: grid;
   place-items: center;
   padding: 1rem;
+  /* The shade under the text reaches past a narrow page. */
+  overflow-x: clip;
+
+  /* The wash: the Photo's own three colors, dimmed so the Photo stays the brightest thing here. */
+  --light-1: rgb(var(--color-1));
+  --light-2: rgb(var(--color-2));
+  --light-3: rgb(var(--color-3));
+  background:
+    linear-gradient(rgb(0 0 0 / 0.5) 0 0),
+    radial-gradient(90vmax circle at 0% 15%, var(--light-1), transparent 75%),
+    radial-gradient(90vmax circle at 100% 5%, var(--light-2), transparent 75%),
+    radial-gradient(100vmax circle at 65% 110%, var(--light-3), transparent 75%),
+    #000;
 }
 
-.photo-page img {
+@supports (color: color(display-p3 1 1 1)) {
+  .photo-page {
+    --light-1: color(display-p3 var(--color-1));
+    --light-2: color(display-p3 var(--color-2));
+    --light-3: color(display-p3 var(--color-3));
+  }
+}
+
+.photo {
+  position: relative;
+}
+
+.photo img {
   display: block;
   width: 100%;
   height: auto;
 }
 
-.photo-page h1 {
-  margin: 1.5rem 0 0.75rem;
+.light {
+  transition: opacity 1.2s;
+}
+
+.caption {
+  position: relative;
+  /* Keeps the shade above the light, not under it. */
+  isolation: isolate;
+  width: fit-content;
+  padding-top: 1.5rem;
+}
+
+/* Shade under the text keeps it readable over any light. It fades out before it reaches the Photo. */
+.caption::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -3rem -3rem;
+  background: rgb(0 0 0 / 0.5);
+  filter: blur(1rem);
+}
+
+.caption h1 {
+  margin: 0 0 0.75rem;
   font: 400 clamp(1.625rem, 4vw, 3.5rem) / 1 'Climate Crisis Variable', sans-serif;
   text-wrap: balance;
 }
 
-.photo-page p {
+.caption p {
   margin: 0;
   font-size: 1.0625rem;
   line-height: 1.5;

@@ -1,0 +1,14 @@
+.light-stage {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.light-stage canvas {
+  position: fixed;
+  top: 0;
+  left: 0;
+  /* A phone's page can end partway through a pixel. The extra covers that last sliver. */
+  width: calc(100% + 1px);
+  height: calc(100% + 1px);
+}
