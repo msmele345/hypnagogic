@@ -24,7 +24,7 @@ const light = z.strictObject({
   borrowFrom: slug.optional(),
 })
 
-const night = z.strictObject({
+export const nightSchema = z.strictObject({
   id: slug,
   date: z.iso.date(),
   venue: text,
@@ -34,10 +34,11 @@ const night = z.strictObject({
   coverId: slug,
 })
 
-const photo = z.strictObject({
+export const photoSchema = z.strictObject({
   id: slug,
   nightId: slug,
-  originalName: text,
+  /** Exactly as the Original is named, spaces and all. */
+  originalName: z.string().min(1),
   originalHash: z.string().regex(/^[0-9a-f]{64}$/, 'Not a SHA-256 hash'),
   /** Local time at the Venue. */
   takenAt: z.iso
@@ -57,7 +58,7 @@ const photo = z.strictObject({
 })
 
 const catalog = z
-  .strictObject({ nights: z.array(night).min(1), photos: z.array(photo).min(1) })
+  .strictObject({ nights: z.array(nightSchema).min(1), photos: z.array(photoSchema).min(1) })
   .check(({ value, issues }) => {
     const report = (path: (string | number)[], message: string) =>
       issues.push({ code: 'custom', input: value, path, message })

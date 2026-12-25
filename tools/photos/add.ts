@@ -1,8 +1,7 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
-import { parseCatalog, type Catalog } from '../../src/catalog/parse.ts'
 import { addPhoto } from './add-photo.ts'
 import { azureStorage } from './azure-storage.ts'
+import { readCatalog, writeCatalog } from './catalog-file.ts'
 
 const USAGE = `Prepare one Original, publish its Renditions, and record it in the Catalog.
 
@@ -10,8 +9,6 @@ npm run photos:add -- <original name> --date YYYY-MM-DD --venue <name> --city <n
                       --description <what the Photo shows> [--artist <name>] [--event <name>]
 
 The date is the Night's. Run "az login" first.`
-
-const CATALOG = new URL('../../src/catalog/catalog.json', import.meta.url)
 
 const { values, positionals } = parseArgs({
   allowPositionals: true,
@@ -32,17 +29,13 @@ if (!originalName || positionals.length > 1 || !date || !venue || !city || !desc
   process.exit(1)
 }
 
-const catalog: Catalog = existsSync(CATALOG)
-  ? parseCatalog(JSON.parse(readFileSync(CATALOG, 'utf8')))
-  : { nights: [], photos: [] }
-
 const updated = await addPhoto(
-  catalog,
+  readCatalog(),
   originalName,
   { date, venue, city, description, ...(artist && { artist }), ...(event && { event }) },
   azureStorage(),
 )
-writeFileSync(CATALOG, `${JSON.stringify(updated, null, 2)}\n`)
+writeCatalog(updated)
 
 const photo = updated.photos.findLast((entry) => entry.originalName === originalName)!
 console.log(`Added ${photo.id}`)

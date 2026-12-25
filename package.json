@@ -13,7 +13,8 @@
     "lint": "oxlint --deny-warnings",
     "test": "vitest run",
     "test:browser": "playwright test",
-    "photos:add": "node tools/photos/add.ts"
+    "photos:add": "node tools/photos/add.ts",
+    "photos:import": "node tools/photos/import.ts"
   },
   "dependencies": {
     "@fontsource-variable/climate-crisis": "^5.3.1",

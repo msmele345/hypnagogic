@@ -1,16 +1,13 @@
-import { createHash } from 'node:crypto'
-import exifr from 'exifr'
-import { parseCatalog, type Catalog, type Night, type Photo, type Rendition } from '../../src/catalog/parse.ts'
+import { parseCatalog, type Catalog, type Night, type Photo } from '../../src/catalog/parse.ts'
 import { titleOf } from '../../src/catalog/photos.ts'
-import { readLight } from './light.ts'
-import { privateDataIn } from './private-data.ts'
-import { prepareRenditions, type PreparedFile } from './renditions.ts'
+import type { Originals } from './import-batch.ts'
+import { preparePhoto, sha256, stopIfPrivate } from './prepare-photo.ts'
+import { prepareRenditions } from './renditions.ts'
 
 /** What the owner supplies. Everything except the description belongs to the whole Night. */
 export type Details = Pick<Night, 'date' | 'venue' | 'city' | 'artist' | 'event'> & Pick<Photo, 'description'>
 
-export type Storage = {
-  readOriginal(name: string): Promise<Buffer>
+export type Storage = Pick<Originals, 'readOriginal'> & {
   /** Makes a Rendition public. Publishing one that is already there does nothing. */
   publishRendition(file: string, bytes: Buffer): Promise<void>
 }
@@ -27,7 +24,7 @@ export async function addPhoto(
   prepare = prepareRenditions,
 ): Promise<Catalog> {
   const original = await storage.readOriginal(originalName)
-  const originalHash = createHash('sha256').update(original).digest('hex')
+  const originalHash = sha256(original)
   const known = catalog.photos.find((photo) => photo.originalHash === originalHash)
 
   const existingNight = catalog.nights.find((night) =>
@@ -40,36 +37,16 @@ export async function addPhoto(
     existingNight && shared ? unchanged(existingNight, details) : nightFrom(details, existingNight, id)
   const ownArtist = named.artist === night.artist ? undefined : named.artist
 
-  const [prepared, light, takenAt] = await Promise.all([
-    prepare(original),
-    readLight(original),
-    readTakenAt(original),
-  ])
-
-  const files = new Map<string, Buffer>()
-  const stage = (label: string | number, { bytes, extension, width, height }: PreparedFile): Rendition => {
-    const hash = createHash('sha256').update(bytes).digest('hex').slice(0, 16)
-    const file = `${id}-${label}.${hash}.${extension}`
-    files.set(file, bytes)
-    return { file, width, height }
-  }
-
+  const { facts, files } = await preparePhoto(original, id, prepare)
   const photo: Photo = {
     id,
     nightId: night.id,
     originalName,
     originalHash,
-    ...(takenAt && { takenAt }),
     ...(ownArtist && { artist: ownArtist }),
     description: details.description,
-    width: prepared.width,
-    height: prepared.height,
-    renditions: {
-      avif: prepared.avif.map((file) => stage(file.width, file)),
-      jpeg: stage(prepared.jpeg.width, prepared.jpeg),
-      preview: stage('preview', prepared.preview),
-    },
-    light: { ...light, ...(known?.light.borrowFrom && { borrowFrom: known.light.borrowFrom }) },
+    ...facts,
+    light: { ...facts.light, ...(known?.light.borrowFrom && { borrowFrom: known.light.borrowFrom }) },
   }
 
   const updated = parseCatalog({
@@ -78,10 +55,7 @@ export async function addPhoto(
   })
 
   // Check every file before the first one becomes public.
-  for (const [file, bytes] of files) {
-    const found = await privateDataIn(bytes)
-    if (found.length > 0) throw new Error(`Stopped: ${file} still contains ${found.join(', ')} data`)
-  }
+  await stopIfPrivate(files)
   for (const [file, bytes] of files) await storage.publishRendition(file, bytes)
   return updated
 }
@@ -133,10 +107,3 @@ const replaceOrAppend = <T extends { id: string }>(list: T[], item: T): T[] =>
   list.some(({ id }) => id === item.id)
     ? list.map((entry) => (entry.id === item.id ? item : entry))
     : [...list, item]
-
-/** Local time at the Venue, as the camera wrote it. */
-async function readTakenAt(original: Buffer): Promise<string | undefined> {
-  const tags = await exifr.parse(original, { pick: ['DateTimeOriginal'], reviveValues: false }).catch(() => undefined)
-  const parts = /^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d:\d\d)/.exec(tags?.DateTimeOriginal ?? '')
-  return parts ? `${parts[1]}-${parts[2]}-${parts[3]}T${parts[4]}` : undefined
-}

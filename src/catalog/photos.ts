@@ -12,3 +12,11 @@ export function openingPhoto(catalog: Catalog): { photo: Photo; night: Night } {
   if (!photo) throw new Error(`The Catalog has no Cover for ${night.id}`)
   return { photo, night }
 }
+
+/** The date of the Night a Photo belongs to. Before 6 am it is still the night before. */
+export function nightDateOf(takenAt: string): string {
+  // The clock on the wall is all that matters, so UTC here only keeps daylight saving out of the sum.
+  const wallClock = new Date(`${takenAt}Z`)
+  wallClock.setUTCHours(wallClock.getUTCHours() - 6)
+  return wallClock.toISOString().slice(0, 10)
+}

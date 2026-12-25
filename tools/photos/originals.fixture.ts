@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { sips } from './sips.ts'
 
 /** Made-up coordinates and device, written the way a phone writes them. */
 export const PHONE_EXIF = {
@@ -16,8 +17,12 @@ export const plain = (width: number, height: number, background = '#f00') =>
   sharp({ create: { width, height, channels: 3, background } })
 
 /** An Original as a phone makes it: Display P3, with GPS and device data. */
-export const phoneOriginal = (width: number, height: number) =>
-  plain(width, height).withIccProfile('p3').withExif(PHONE_EXIF).jpeg().toBuffer()
+export const phoneOriginal = (width: number, height: number, taken = PHONE_EXIF.IFD2.DateTimeOriginal) =>
+  plain(width, height)
+    .withIccProfile('p3')
+    .withExif({ ...PHONE_EXIF, IFD2: { DateTimeOriginal: taken } })
+    .jpeg()
+    .toBuffer()
 
 /**
  * Pure Display P3 red, which standard web color cannot hold. Sharp converts pixels when it adds a
@@ -41,4 +46,26 @@ function pngChunk(png: Buffer, type: string): Buffer {
     at = end
   }
   throw new Error(`No ${type} chunk`)
+}
+
+/** The same picture as an iPhone stores it. Only macOS can write one. */
+export const asHeic = (picture: Buffer) => sips(picture, 'heic')
+
+/**
+ * The same HEIC naming more formats it is compatible with, as newer iPhones do. That makes its first
+ * box longer, so the places its `iloc` box points to all move along.
+ */
+export function withMoreBrands(heic: Buffer): Buffer {
+  const brands = Buffer.from('MiHAheixMiHEtmap', 'latin1')
+  const endOfBrands = heic.readUInt32BE(0)
+  const longer = Buffer.concat([heic.subarray(0, endOfBrands), brands, heic.subarray(endOfBrands)])
+  longer.writeUInt32BE(endOfBrands + brands.length, 0)
+
+  const iloc = longer.indexOf('iloc') + 4
+  const [items, itemSize, toOffset] = [longer.readUInt16BE(iloc + 6), 14, 6]
+  for (let item = 0; item < items; item++) {
+    const at = iloc + 8 + item * itemSize + toOffset
+    longer.writeUInt32BE(longer.readUInt32BE(at) + brands.length, at)
+  }
+  return longer
 }
