@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
 import { sampleCatalog } from '../catalog/sample.ts'
 import { PhotoPage } from './PhotoPage.tsx'
+
+vi.mock('../light/LightStage.tsx', () => import('../light/LightStage.fake.tsx'))
 
 afterEach(cleanup)
 
@@ -53,4 +55,32 @@ test('offers every AVIF Rendition, and the JPEG to older browsers', () => {
     `${base}phish-2024-04-21-768.0123456789abcdef.avif 768w, ${base}phish-2024-04-21-1743.0123456789abcdef.avif 1743w`,
   )
   expect(screen.getByRole<HTMLImageElement>('img').src).toBe(`${base}phish-2024-04-21-1600.0123456789abcdef.jpg`)
+})
+
+test('the light starts only once the Photo is showing', () => {
+  show()
+  expect(screen.queryByTestId('light')).toBeNull()
+  fireEvent.load(screen.getByRole('img'))
+  expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+})
+
+test('the light appears once it has drawn, and gives way to the wash when the GPU is lost', () => {
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  const visible = () => getComputedStyle(screen.getByTestId('light').parentElement!).opacity
+  expect(visible()).toBe('0')
+  fireEvent.click(screen.getByText('first frame'))
+  expect(visible()).toBe('1')
+  fireEvent.click(screen.getByText('lost GPU'))
+  expect(visible()).toBe('0')
+})
+
+test('the wash behind the Photo is made of its three main colors', () => {
+  show()
+  const { style } = screen.getByRole('main')
+  expect(['--color-1', '--color-2', '--color-3'].map((name) => style.getPropertyValue(name))).toEqual([
+    '10% 20% 90%',
+    '90% 10% 20%',
+    '10% 80% 30%',
+  ])
 })

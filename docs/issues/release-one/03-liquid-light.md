@@ -10,11 +10,11 @@ The prototype in `prototypes/` shows the intended look. Rebuild it as tested cod
 
 **Status:** ready-for-agent
 
-- [ ] `LightStage` is the only code that touches WebGL and has the inputs and reports listed in the spec. Everything above it is tested with a fake.
-- [ ] The Photo appears as a normal image first, then the light takes over with no visible jump in position, size or color.
-- [ ] Every color in the light comes from the Photo.
-- [ ] The light is drawn in Display P3 where the browser supports it, and looks correct where it doesn't.
-- [ ] Without WebGL2, the page shows the sharp Photo on a motionless wash of its three main colors.
-- [ ] Drawing stops while the tab is hidden and resumes without a jump.
-- [ ] A browser test proves the real `LightStage` draws, that brightness never flashes more than three times a second, and that text keeps a contrast of at least 4.5 to 1.
+- [X] `LightStage` is the only code that touches WebGL and has the inputs and reports listed in the spec. Everything above it is tested with a fake.
+- [X] The Photo appears as a normal image first, then the light takes over with no visible jump in position, size or color.
+- [X] Every color in the light comes from the Photo.
+- [X] The light is drawn in Display P3 where the browser supports it, and looks correct where it doesn't.
+- [X] Without WebGL2, the page shows the sharp Photo on a motionless wash of its three main colors.
+- [X] Drawing stops while the tab is hidden and resumes without a jump.
+- [X] A browser test proves the real `LightStage` draws, that brightness never flashes more than three times a second, and that text keeps a contrast of at least 4.5 to 1.
 - [ ] **Owner:** on your computer and phone, it looks at least as good as the prototype.
