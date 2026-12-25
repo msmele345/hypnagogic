@@ -2,8 +2,8 @@ import type { ImportReport } from './import-batch.ts'
 
 type Line = { originalName: string; note: string }
 
-/** What the owner reads after an import. Every Original in the container is named exactly once. */
-export function reportText({ nights, added, skipped, damaged }: ImportReport): string {
+/** What the owner reads after an import. */
+export function reportText({ nights, added, skipped, damaged, missing }: ImportReport): string {
   const undated = nights.filter(({ date }) => !date).flatMap(({ photos }) => photos)
   const sections: { heading: string; lines: Line[] }[] = [
     ...nights.flatMap(({ date, joins, photos }) =>
@@ -23,6 +23,10 @@ export function reportText({ nights, added, skipped, damaged }: ImportReport): s
     },
     { heading: 'Skipped', lines: explained(skipped) },
     { heading: 'Damaged. Not imported, and tried again next time', lines: explained(damaged) },
+    {
+      heading: 'In the Draft, but no longer among the Originals',
+      lines: missing.map((originalName) => ({ originalName, note: '' })),
+    },
   ].filter(({ lines }) => lines.length > 0)
 
   const width = Math.max(0, ...sections.flatMap(({ lines }) => lines.map(({ originalName }) => originalName.length)))

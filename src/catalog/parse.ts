@@ -37,7 +37,8 @@ export const nightSchema = z.strictObject({
 export const photoSchema = z.strictObject({
   id: slug,
   nightId: slug,
-  originalName: text,
+  /** Exactly as the Original is named, spaces and all. */
+  originalName: z.string().min(1),
   originalHash: z.string().regex(/^[0-9a-f]{64}$/, 'Not a SHA-256 hash'),
   /** Local time at the Venue. */
   takenAt: z.iso

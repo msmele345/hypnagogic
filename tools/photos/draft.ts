@@ -26,15 +26,20 @@ export async function readDraft(folder: string): Promise<Draft> {
     throw error
   })
   if (text === undefined) return { nights: [], photos: [] }
-  const result = draftSchema.safeParse(JSON.parse(text))
-  if (!result.success) throw new Error(`${fileIn(folder)} is not valid:\n${z.prettifyError(result.error)}`)
-  return result.data
+  return checked(JSON.parse(text))
 }
 
 /** Replaces the whole file in one step, so stopping halfway leaves the old Draft and not half a new one. */
 export async function writeDraft(folder: string, draft: Draft): Promise<void> {
   const unfinished = `${fileIn(folder)}.unfinished`
   await mkdir(folder, { recursive: true })
-  await writeFile(unfinished, `${JSON.stringify(draft, null, 2)}\n`)
+  await writeFile(unfinished, `${JSON.stringify(checked(draft), null, 2)}\n`)
   await rename(unfinished, fileIn(folder))
+}
+
+/** Also puts every field in the same order, so saving the same Draft twice gives the same file. */
+function checked(input: unknown): Draft {
+  const result = draftSchema.safeParse(input)
+  if (!result.success) throw new Error(`The Draft is not valid:\n${z.prettifyError(result.error)}`)
+  return result.data
 }

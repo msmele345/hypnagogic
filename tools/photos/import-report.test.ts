@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { ImportReport } from './import-batch.ts'
 import { reportText } from './import-report.ts'
 
-const NOTHING: ImportReport = { nights: [], added: [], skipped: [], damaged: [] }
+const NOTHING: ImportReport = { nights: [], added: [], skipped: [], damaged: [], missing: [] }
 
 test('lists every Night, then every Photo that needs a date or was left out, and why', () => {
   const report: ImportReport = {
@@ -23,6 +23,7 @@ test('lists every Night, then every Photo that needs a date or was left out, and
     ],
     added: ['IMG_9.jpg', 'IMG_10.HEIC'],
     skipped: [{ originalName: 'clip.mp4', reason: 'a video' }],
+    missing: ['gone.jpg'],
     damaged: [{ originalName: 'IMG_11.jpg', reason: 'cut short\nat byte 9' }],
   }
   expect(reportText(report)).toBe(`3 Nights proposed for 4 Photos, 2 of them new. 1 Photo needs a date.
@@ -41,7 +42,10 @@ Skipped
   clip.mp4     a video
 
 Damaged. Not imported, and tried again next time
-  IMG_11.jpg   cut short at byte 9`)
+  IMG_11.jpg   cut short at byte 9
+
+In the Draft, but no longer among the Originals
+  gone.jpg`)
 })
 
 test('says so when there is nothing to import', () => {

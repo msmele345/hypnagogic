@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import exifr from 'exifr'
 import { photoSchema, type Photo, type Rendition } from '../../src/catalog/parse.ts'
-import { withoutHeic } from './heic.ts'
+import { asReadablePicture } from './heic.ts'
 import { readLight } from './light.ts'
 import { privateDataIn } from './private-data.ts'
 import { prepareRenditions, type PreparedFile } from './renditions.ts'
@@ -19,15 +19,16 @@ export async function preparePhoto(
   prefix: string,
   prepare = prepareRenditions,
 ): Promise<PreparedPhoto> {
-  const picture = await withoutHeic(original)
+  const picture = await asReadablePicture(original)
   const [prepared, light, takenAt] = await Promise.all([
     prepare(picture),
     readLight(picture),
-    readTakenAt(original),
+    // From the converted picture, because exifr refuses the longer headers some phones give HEIC.
+    readTakenAt(picture),
   ])
 
   const files = new Map<string, Buffer>()
-  const stage = (label: string | number, { bytes, extension, width, height }: PreparedFile): Rendition => {
+  const addFile = (label: string | number, { bytes, extension, width, height }: PreparedFile): Rendition => {
     const file = `${prefix}-${label}.${sha256(bytes).slice(0, 16)}.${extension}`
     files.set(file, bytes)
     return { file, width, height }
@@ -39,9 +40,9 @@ export async function preparePhoto(
       width: prepared.width,
       height: prepared.height,
       renditions: {
-        avif: prepared.avif.map((file) => stage(file.width, file)),
-        jpeg: stage(prepared.jpeg.width, prepared.jpeg),
-        preview: stage('preview', prepared.preview),
+        avif: prepared.avif.map((file) => addFile(file.width, file)),
+        jpeg: addFile(prepared.jpeg.width, prepared.jpeg),
+        preview: addFile('preview', prepared.preview),
       },
       light,
     },
@@ -60,8 +61,8 @@ export async function stopIfPrivate(files: PreparedPhoto['files']): Promise<void
 export const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 
 /** Local time at the Venue, as the camera wrote it. A date that can't exist counts as none. */
-async function readTakenAt(original: Buffer): Promise<string | undefined> {
-  const tags = await exifr.parse(original, { pick: ['DateTimeOriginal'], reviveValues: false }).catch(() => undefined)
+async function readTakenAt(picture: Buffer): Promise<string | undefined> {
+  const tags = await exifr.parse(picture, { pick: ['DateTimeOriginal'], reviveValues: false }).catch(() => undefined)
   const parts = /^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d:\d\d)/.exec(tags?.DateTimeOriginal ?? '')
   if (!parts) return undefined
   const takenAt = `${parts[1]}-${parts[2]}-${parts[3]}T${parts[4]}`

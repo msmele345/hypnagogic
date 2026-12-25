@@ -3,12 +3,12 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import sharp from 'sharp'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import type { Catalog } from '../../src/catalog/parse.ts'
 import { sampleCatalog } from '../../src/catalog/sample.ts'
 import { IMPORT_FOLDER } from './draft.ts'
 import { importBatch, type ImportReport, type Originals } from './import-batch.ts'
-import { asHeic, PHONE_EXIF, phoneOriginal, plain, strongestP3Red } from './originals.fixture.ts'
+import { asHeic, PHONE_EXIF, phoneOriginal, plain, strongestP3Red, withMoreBrands } from './originals.fixture.ts'
 import { privateDataIn } from './private-data.ts'
 import { sha256 } from './prepare-photo.ts'
 import { prepareRenditions } from './renditions.ts'
@@ -108,6 +108,7 @@ test('skips exact duplicates and videos, naming each one and why', async () => {
     'IMG_3.jpg': fresh,
     'IMG_4.MOV': Buffer.from('not opened'),
     'clip.mp4': Buffer.from('not opened'),
+    'old.MPG': Buffer.from('not opened'),
   })
   const report = await importBatch(published('IMG_1.jpg', known), originals, folder)
   expect(nightsIn(report)).toEqual([['2024-08-29', ['IMG_2.jpg']]])
@@ -117,6 +118,7 @@ test('skips exact duplicates and videos, naming each one and why', async () => {
     { originalName: 'IMG_1.jpg', reason: 'already in the Catalog' },
     { originalName: 'IMG_3.jpg', reason: 'the same file as IMG_2.jpg' },
     { originalName: 'IMG_4.MOV', reason: 'a video' },
+    { originalName: 'old.MPG', reason: 'a video' },
   ])
 })
 
@@ -154,17 +156,18 @@ test.runIf(process.platform === 'darwin')('imports a HEIC Original upright, with
   const originals = container({
     'IMG_1.HEIC': await asHeic(sideways),
     'IMG_2.HEIC': await asHeic(await strongestP3Red(90, 60)),
+    'IMG_3.HEIC': withMoreBrands(await asHeic(await phoneOriginal(120, 80, '2024:08:30 01:10:00'))),
   })
   const report = await importBatch(EMPTY, originals, folder)
   expect(report.damaged).toEqual([])
   expect(nightsIn(report)).toEqual([
-    ['2024-08-29', ['IMG_1.HEIC']],
+    ['2024-08-29', ['IMG_1.HEIC', 'IMG_3.HEIC']],
     [undefined, ['IMG_2.HEIC']],
   ])
 
   const pictures = [...(await saved())].filter(([path]) => path.endsWith('.avif')).map(([, bytes]) => bytes)
   const sizes = await Promise.all(pictures.map((bytes) => sharp(bytes).metadata()))
-  expect(sizes.map(({ width, height }) => `${width} × ${height}`).sort()).toEqual(['60 × 80', '90 × 60'])
+  expect(sizes.map(({ width, height }) => `${width} × ${height}`).sort()).toEqual(['120 × 80', '60 × 80', '90 × 60'])
 
   const red = pictures[sizes.findIndex(({ width }) => width === 90)]!
   // Squeezed into standard web color, this red would be stored as 234, 51, 35.
@@ -216,4 +219,53 @@ test('a Rendition cut short by an interruption is made whole', async () => {
 
 test('git ignores everything an import leaves behind', () => {
   expect(execFileSync('git', ['check-ignore', join(IMPORT_FOLDER, 'draft.json')], { encoding: 'utf8' })).toContain('draft.json')
+})
+
+test('a Photo whose Original was renamed stays in its Night', async () => {
+  const original = await phoneOriginal(60, 40)
+  await importBatch(EMPTY, container({ 'IMG_1.jpg': original }), folder)
+  for (const originalName of ['lasers.jpg', 'lasers.jpg ']) {
+    const originals = container({ [originalName]: original })
+    for (const _run of ['first', 'second']) {
+      const report = await importBatch(EMPTY, originals, folder)
+      expect(nightsIn(report)).toEqual([['2024-08-29', [originalName]]])
+      expect(report).toMatchObject({ added: [], skipped: [], missing: [] })
+    }
+  }
+})
+
+test('names a waiting Photo whose Original is gone, and keeps it in the Draft', async () => {
+  const originals = { 'IMG_1.jpg': await phoneOriginal(60, 40), 'IMG_2.jpg': await phoneOriginal(61, 40) }
+  await importBatch(EMPTY, container(originals), folder)
+  const before = await saved()
+  const report = await importBatch(EMPTY, container({ 'IMG_2.jpg': originals['IMG_2.jpg'] }), folder)
+  expect(nightsIn(report)).toEqual([['2024-08-29', ['IMG_2.jpg']]])
+  expect(report.missing).toEqual(['IMG_1.jpg'])
+  expect(await saved()).toEqual(before)
+})
+
+test('makes a waiting Photo’s Renditions again if they were deleted', async () => {
+  const originals = container({ 'IMG_1.jpg': await phoneOriginal(60, 40) })
+  await importBatch(EMPTY, originals, folder)
+  const before = await saved()
+  await rm(join(folder, 'renditions'), { recursive: true })
+  expect((await importBatch(EMPTY, originals, folder)).added).toEqual([])
+  expect(await saved()).toEqual(before)
+})
+
+test('a new Photo joins the published Night of its date, even if a proposed one has that date too', async () => {
+  const [first, second] = [await phoneOriginal(60, 40, '2024:04:21 20:00:00'), await phoneOriginal(61, 40, '2024:04:21 21:00:00')]
+  await importBatch(EMPTY, container({ 'IMG_1.jpg': first }), folder)
+  const report = await importBatch(sampleCatalog(), container({ 'IMG_1.jpg': first, 'IMG_2.jpg': second }), folder)
+  expect(report.nights.find(({ joins }) => joins === 'Sphere')?.photos).toMatchObject([{ originalName: 'IMG_2.jpg' }])
+})
+
+test('trouble on this Mac stops the run instead of calling the Original damaged', async () => {
+  vi.stubEnv('TMPDIR', join(folder, 'nowhere'))
+  try {
+    const heic = Buffer.from('\0\0\0\x18ftypheic\0\0\0\0mif1heic', 'latin1')
+    await expect(importBatch(EMPTY, container({ 'IMG_1.HEIC': heic }), folder)).rejects.toThrow(/ENOENT/)
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

@@ -1,13 +1,13 @@
 import { parseCatalog, type Catalog, type Night, type Photo } from '../../src/catalog/parse.ts'
 import { titleOf } from '../../src/catalog/photos.ts'
+import type { Originals } from './import-batch.ts'
 import { preparePhoto, sha256, stopIfPrivate } from './prepare-photo.ts'
 import { prepareRenditions } from './renditions.ts'
 
 /** What the owner supplies. Everything except the description belongs to the whole Night. */
 export type Details = Pick<Night, 'date' | 'venue' | 'city' | 'artist' | 'event'> & Pick<Photo, 'description'>
 
-export type Storage = {
-  readOriginal(name: string): Promise<Buffer>
+export type Storage = Pick<Originals, 'readOriginal'> & {
   /** Makes a Rendition public. Publishing one that is already there does nothing. */
   publishRendition(file: string, bytes: Buffer): Promise<void>
 }

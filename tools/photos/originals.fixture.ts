@@ -1,9 +1,5 @@
-import { execFile } from 'node:child_process'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { promisify } from 'node:util'
 import sharp from 'sharp'
+import { sips } from './sips.ts'
 
 /** Made-up coordinates and device, written the way a phone writes them. */
 export const PHONE_EXIF = {
@@ -53,14 +49,23 @@ function pngChunk(png: Buffer, type: string): Buffer {
 }
 
 /** The same picture as an iPhone stores it. Only macOS can write one. */
-export async function asHeic(picture: Buffer): Promise<Buffer> {
-  const folder = await mkdtemp(join(tmpdir(), 'heic-fixture-'))
-  try {
-    const [from, to] = [join(folder, 'picture'), join(folder, 'picture.heic')]
-    await writeFile(from, picture)
-    await promisify(execFile)('sips', ['-s', 'format', 'heic', from, '--out', to])
-    return await readFile(to)
-  } finally {
-    await rm(folder, { recursive: true })
+export const asHeic = (picture: Buffer) => sips(picture, 'heic')
+
+/**
+ * The same HEIC naming more formats it is compatible with, as newer iPhones do. That makes its first
+ * box longer, so the places its `iloc` box points to all move along.
+ */
+export function withMoreBrands(heic: Buffer): Buffer {
+  const brands = Buffer.from('MiHAheixMiHEtmap', 'latin1')
+  const endOfBrands = heic.readUInt32BE(0)
+  const longer = Buffer.concat([heic.subarray(0, endOfBrands), brands, heic.subarray(endOfBrands)])
+  longer.writeUInt32BE(endOfBrands + brands.length, 0)
+
+  const iloc = longer.indexOf('iloc') + 4
+  const [items, itemSize, toOffset] = [longer.readUInt16BE(iloc + 6), 14, 6]
+  for (let item = 0; item < items; item++) {
+    const at = iloc + 8 + item * itemSize + toOffset
+    longer.writeUInt32BE(longer.readUInt32BE(at) + brands.length, at)
   }
+  return longer
 }
