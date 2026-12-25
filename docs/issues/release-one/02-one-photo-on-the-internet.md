@@ -19,4 +19,4 @@ Use `2024_biscuits_thalia.jpg`. Its thin, saturated lasers are the hardest test 
 - [X] The title uses Climate Crisis, all other text uses Familjen Grotesk, and both fonts are served by the site itself.
 - [X] The content security policy allows pictures only from the Rendition container.
 - [X] The build fails if first-load JavaScript passes 120 KB compressed.
-- [ ] **Owner:** the Artist, Venue and city are correct.
+- [X] **Owner:** the Artist, Venue and city are correct.
