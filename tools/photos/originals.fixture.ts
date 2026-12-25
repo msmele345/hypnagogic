@@ -1,3 +1,8 @@
+import { execFile } from 'node:child_process'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { promisify } from 'node:util'
 import sharp from 'sharp'
 
 /** Made-up coordinates and device, written the way a phone writes them. */
@@ -16,8 +21,12 @@ export const plain = (width: number, height: number, background = '#f00') =>
   sharp({ create: { width, height, channels: 3, background } })
 
 /** An Original as a phone makes it: Display P3, with GPS and device data. */
-export const phoneOriginal = (width: number, height: number) =>
-  plain(width, height).withIccProfile('p3').withExif(PHONE_EXIF).jpeg().toBuffer()
+export const phoneOriginal = (width: number, height: number, taken = PHONE_EXIF.IFD2.DateTimeOriginal) =>
+  plain(width, height)
+    .withIccProfile('p3')
+    .withExif({ ...PHONE_EXIF, IFD2: { DateTimeOriginal: taken } })
+    .jpeg()
+    .toBuffer()
 
 /**
  * Pure Display P3 red, which standard web color cannot hold. Sharp converts pixels when it adds a
@@ -41,4 +50,17 @@ function pngChunk(png: Buffer, type: string): Buffer {
     at = end
   }
   throw new Error(`No ${type} chunk`)
+}
+
+/** The same picture as an iPhone stores it. Only macOS can write one. */
+export async function asHeic(picture: Buffer): Promise<Buffer> {
+  const folder = await mkdtemp(join(tmpdir(), 'heic-fixture-'))
+  try {
+    const [from, to] = [join(folder, 'picture'), join(folder, 'picture.heic')]
+    await writeFile(from, picture)
+    await promisify(execFile)('sips', ['-s', 'format', 'heic', from, '--out', to])
+    return await readFile(to)
+  } finally {
+    await rm(folder, { recursive: true })
+  }
 }

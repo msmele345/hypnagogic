@@ -52,6 +52,10 @@ _Avoid_: Derivative, thumbnail, variant
 Finding **Originals** the **Catalog** doesn't know yet, proposing a **Night** for each, and making their **Renditions**.
 _Avoid_: Upload, sync, ingest
 
+**Draft**:
+The record, on the owner's Mac only, of imported **Photos** and proposed **Nights** that aren't published yet.
+_Avoid_: Queue, staging, pending
+
 **Review sheet**:
 The private page, on the owner's Mac only, where imported **Photos** get their details before publishing.
 _Avoid_: Admin, CMS, dashboard

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { openingPhoto, titleOf } from './photos.ts'
+import { nightDateOf, openingPhoto, titleOf } from './photos.ts'
 import { sampleCatalog } from './sample.ts'
 
 test('the title is the Artist, or the Event, or the Venue, in that order', () => {
@@ -23,4 +23,16 @@ test('the site opens on the newest Night’s Cover', () => {
 
   const { photo: opening, night: openingNight } = openingPhoto(catalog)
   expect([opening.id, openingNight.id]).toEqual(['newer-2', 'newer'])
+})
+
+test.each([
+  ['2024-12-29T23:59:59', '2024-12-29'],
+  ['2024-12-30T01:58:29', '2024-12-29'],
+  ['2024-12-30T05:59:59', '2024-12-29'],
+  ['2024-12-30T06:00:00', '2024-12-30'],
+  ['2024-09-01T00:51:00', '2024-08-31'],
+  ['2024-03-01T02:00:00', '2024-02-29'],
+  ['2025-01-01T03:15:00', '2024-12-31'],
+])('a Photo taken at %s belongs to the Night of %s', (takenAt, date) => {
+  expect(nightDateOf(takenAt)).toBe(date)
 })
