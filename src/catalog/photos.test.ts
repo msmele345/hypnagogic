@@ -1,0 +1,26 @@
+import { expect, test } from 'vitest'
+import { openingPhoto, titleOf } from './photos.ts'
+import { sampleCatalog } from './sample.ts'
+
+test('the title is the Artist, or the Event, or the Venue, in that order', () => {
+  const { nights: [night], photos: [photo] } = sampleCatalog()
+  const { artist: _artist, ...unnamed } = night!
+  expect(titleOf({ ...photo!, artist: 'Khruangbin' }, night!)).toBe('Khruangbin')
+  expect(titleOf(photo!, { ...night!, event: 'Lollapalooza' })).toBe('Phish')
+  expect(titleOf(photo!, { ...unnamed, event: 'Lollapalooza' })).toBe('Lollapalooza')
+  expect(titleOf(photo!, unnamed)).toBe('Sphere')
+})
+
+test('the site opens on the newest Night’s Cover', () => {
+  const catalog = sampleCatalog()
+  const [night] = catalog.nights
+  const [photo] = catalog.photos
+  catalog.nights.push({ ...night!, id: 'newer', date: '2024-12-29', coverId: 'newer-2' })
+  catalog.nights.push({ ...night!, id: 'older', date: '2023-10-21', coverId: 'older-1' })
+  catalog.photos.push({ ...photo!, id: 'newer-1', nightId: 'newer' })
+  catalog.photos.push({ ...photo!, id: 'newer-2', nightId: 'newer' })
+  catalog.photos.push({ ...photo!, id: 'older-1', nightId: 'older' })
+
+  const { photo: opening, night: openingNight } = openingPhoto(catalog)
+  expect([opening.id, openingNight.id]).toEqual(['newer-2', 'newer'])
+})

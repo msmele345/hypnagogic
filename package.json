@@ -1,0 +1,42 @@
+{
+  "name": "hypnagogic",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc",
+    "lint": "oxlint --deny-warnings",
+    "test": "vitest run",
+    "test:browser": "playwright test",
+    "photos:add": "node tools/photos/add.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/climate-crisis": "^5.3.1",
+    "@fontsource-variable/familjen-grotesk": "^5.3.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@azure/identity": "^4.14.1",
+    "@azure/storage-blob": "^12.34.0",
+    "@playwright/test": "^1.66.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "exifr": "^7.1.3",
+    "jsdom": "^31.3.0",
+    "oxlint": "^1.99.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "zod": "^4.6.7"
+  }
+}

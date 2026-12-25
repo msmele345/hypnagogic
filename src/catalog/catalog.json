@@ -1,0 +1,77 @@
+{
+  "nights": [
+    {
+      "id": "2024-08-29-thalia-hall",
+      "date": "2024-08-29",
+      "venue": "Thalia Hall",
+      "city": "Chicago",
+      "artist": "The Disco Biscuits",
+      "coverId": "the-disco-biscuits-2024-08-29"
+    }
+  ],
+  "photos": [
+    {
+      "id": "the-disco-biscuits-2024-08-29",
+      "nightId": "2024-08-29-thalia-hall",
+      "originalName": "2024_biscuits_thalia.jpg",
+      "originalHash": "742a0800097fd571d502d4095e29909f299a828ba61c8bad5ba3299283f97029",
+      "takenAt": "2024-08-29T23:09:37",
+      "description": "Dozens of thin lasers in green, blue, yellow and red fan out from the stage and cross above a packed crowd, while four musicians play among glowing tubes of light.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "the-disco-biscuits-2024-08-29-768.c422ea27c9fdd25c.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "the-disco-biscuits-2024-08-29-1600.0302eb0b469e8c5f.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "the-disco-biscuits-2024-08-29-1743.e68d68934a38c06c.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "the-disco-biscuits-2024-08-29-1600.a66efaab6ec03779.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "the-disco-biscuits-2024-08-29-preview.c19a11b2b809d3df.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.784,
+            0.747,
+            0.117
+          ],
+          [
+            0.344,
+            0.96,
+            0.233
+          ],
+          [
+            0.086,
+            0.632,
+            0.842
+          ]
+        ],
+        "lamp": {
+          "x": 0.347,
+          "y": 0.647
+        },
+        "grey": false
+      }
+    }
+  ]
+}
