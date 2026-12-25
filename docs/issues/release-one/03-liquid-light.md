@@ -8,7 +8,7 @@ The prototype in `prototypes/` shows the intended look. Rebuild it as tested cod
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** in-review
 
 - [X] `LightStage` is the only code that touches WebGL and has the inputs and reports listed in the spec. Everything above it is tested with a fake.
 - [X] The Photo appears as a normal image first, then the light takes over with no visible jump in position, size or color.
