@@ -76,8 +76,8 @@ function nightFrom(details: Details, existing: Night | undefined, photoId: strin
   }
 }
 
-/** Adding one Photo must not rewrite what the others in its Night say. */
-function unchanged(night: Night, details: Details): Night {
+/** Adding a Photo must not rewrite what the others in its Night say. */
+export function unchanged(night: Night, details: Partial<Night>): Night {
   for (const field of ['date', 'venue', 'city', 'event'] as const) {
     const given = details[field]
     if (given && given !== night[field]) {
@@ -87,9 +87,12 @@ function unchanged(night: Night, details: Details): Night {
   return night
 }
 
-function newPhotoId(catalog: Catalog, date: string, title: string): string {
-  const base = `${slug(title)}-${date}`
-  const taken = new Set(catalog.photos.map(({ id }) => id))
+export const newPhotoId = ({ photos }: Catalog, date: string, title: string) => unused(`${slug(title)}-${date}`, photos)
+
+export const newNightId = ({ nights }: Catalog, date: string, venue: string) => unused(`${date}-${slug(venue)}`, nights)
+
+function unused(base: string, existing: { id: string }[]): string {
+  const taken = new Set(existing.map(({ id }) => id))
   let id = base
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
   return id

@@ -174,7 +174,7 @@ const proposed = ({ originalName, takenAt, light }: DraftPhoto): ProposedPhoto =
 
 const UNDATED_LAST = '9999'
 
-const byTimeTaken = (a: Pick<Photo, 'takenAt'>, b: Pick<Photo, 'takenAt'>) =>
+export const byTimeTaken = (a: Pick<Photo, 'takenAt'>, b: Pick<Photo, 'takenAt'>) =>
   (a.takenAt ?? '').localeCompare(b.takenAt ?? '')
 
 /** IMG_9 before IMG_10, so the same file is always the one that counts as the duplicate. */

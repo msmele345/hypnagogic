@@ -12,7 +12,14 @@ export const IMPORT_FOLDER = fileURLToPath(new URL('../../.photos', import.meta.
  * to fill. A Photo has no `id` until it is published, and may join a Night that is in the Catalog.
  */
 const draftSchema = z.strictObject({
-  nights: z.array(nightSchema.partial().required({ id: true })),
+  nights: z.array(
+    nightSchema
+      .omit({ coverId: true })
+      .partial()
+      .required({ id: true })
+      /** The Cover, by its Original's hash. Without one, it is the first Photo taken. */
+      .extend({ coverHash: photoSchema.shape.originalHash.optional() }),
+  ),
   photos: z.array(photoSchema.omit({ id: true }).partial({ description: true })),
 })
 
