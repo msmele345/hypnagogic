@@ -6,7 +6,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** in-review
 
 - [X] Test-first: a Photo taken before 6 am joins the previous date's Night, including across a month and a year end.
 - [X] A Photo with no date is kept and listed as needing one. The command never invents a date from a filename or upload time.
