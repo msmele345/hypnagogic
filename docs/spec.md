@@ -1,6 +1,6 @@
 # Hypnagogic: release one spec
 
-Status: approved by the owner, 2026-12-24. Capitalized terms such as Night, Rendition and Sleep are defined in [GLOSSARY.md](../GLOSSARY.md). The work is split into [tickets](issues/release-one/), and [the build plan](../plans/release-one.md) gives their order.
+The owner approved the original spec on 2026-12-24. The Photo page controls and Liquid light revisions are awaiting review. Capitalized terms such as Night, Rendition and Sleep are defined in [GLOSSARY.md](../GLOSSARY.md). The work is split into [tickets](issues/release-one/), and [the build plan](../plans/release-one.md) gives their order.
 
 ## Problem
 
@@ -15,23 +15,23 @@ Hypnagogic opens on one photo, and that photo lights the page. Its own colors po
 **Looking**
 
 1. The site opens on the newest Night's Cover in Liquid light. The Photo is sharp and complete, never cropped.
-2. Moving a pointer or finger through the light stirs it.
+2. Currents of color flow from the brightest parts of the Photo. Dark areas stay quieter. The light moves gently on its own, varying in direction, speed and scale. A pointer or finger stirs it locally, and the disturbance carries on briefly before settling.
 3. Next and Previous work by swipe, arrow keys and visible buttons. A Night plays its Cover first, then its other Photos in the order taken. Next then moves back in time to the Night before it, and from the oldest Night returns to the newest.
-4. Changing Photo melts one into the next in about two seconds. Pressing Next again during the melt skips ahead instead of queuing.
+4. Changing Photo melts one into the next in about two seconds. Pressing Next again during the melt skips ahead instead of queuing. The surrounding light blends continuously through both changes, with no visible restart or abrupt shift in color.
 5. The title is the Artist, or the Event, or the Venue, in that order of preference. Venue, city, date and time taken sit beside it in plain type.
-6. A Grey photo uses Borrowed light.
+6. A Grey photo uses Borrowed light. The same currents flow around it while the Photo keeps its own colors.
 
 **Room view**
 
 7. One button or the `F` key opens Room view, using the browser's full screen where the device allows it. `Escape` or the same button returns to Liquid light on the same Photo.
-8. Room view may crop the Photo to fill the display. Faces and lasers stay readable: the glow never washes out detail that is visible in the Rendition.
+8. Room view may crop the Photo to fill the display. Haze drifts, stage lamps glow and the crowd shifts gently as the visitor moves a pointer or finger. Faces and lasers stay readable, with no loss of detail from the glow.
 
 **Sleep and Still**
 
-9. After 20 seconds without input, the Photo and title melt over a few seconds. Every 12 seconds after that, the page Drifts to the next Photo, without adding to the browser's Back history.
-10. Any input wakes the page within half a second, on the Photo it is showing. That first input only wakes it; it doesn't also press a button.
+9. After 20 seconds without input, the Photo and title melt over a few seconds. Every 12 seconds after that, the page Drifts to the next Photo, without adding to the browser's Back history. The light keeps flowing through Sleep, Drift and waking.
+10. Any input wakes the page within half a second, on the Photo it is showing. That first input only wakes the page.
 11. The page never sleeps while the Night index is open, while a control is showing its keyboard focus ring, or while its tab is hidden. A button that was only clicked or tapped doesn't keep it awake.
-12. A visible Still button stops all motion and Sleep, and is remembered. A device set to reduce motion starts in Still.
+12. Still stops all motion immediately, even during a melt, and prevents Sleep. Changing Photos in Still is an immediate swap. The choice is remembered. A device set to reduce motion starts in Still.
 
 **Finding**
 
@@ -43,6 +43,14 @@ Hypnagogic opens on one photo, and that photo lights the page. Its own colors po
 
 16. Every Photo has a permanent link such as `/photo/phish-2024-04-21-2`. Sent in a message, it previews that Photo with its title, Venue and date.
 17. Links survive edits. Correcting an Artist or date never changes an existing link.
+
+### Photo page controls
+
+Previous, Next, Still, Room view, Night index and Share belong together. The Photo and title draw the eye first. Controls use only black, white and colors from the Photo's light. They stay in place and usable through a melt. Touch targets are at least 44 pixels tall and clear of the title, notches and home bar.
+
+Hover, press, keyboard focus and active choices are easy to distinguish. Still stays visible in both views and shows its state even after focus moves away. Controls recede during Sleep and return to full prominence within half a second on waking. Room view keeps the way out visible.
+
+The Night index carries over the typography, spacing and focus treatment. Share opens the device's share menu where available. Otherwise it copies the Photo's link and confirms a successful copy visibly and to screen readers without moving focus.
 
 ## How photos get in
 
@@ -122,6 +130,7 @@ One JSON file in the repo, checked against a schema by the tests and the build.
 - Import tests use small fixture files, including one with GPS data, one without a date, one taken at 1:58 am and one HEIC.
 - Playwright checks the real `LightStage`: it draws, survives a lost GPU, stays readable, and Still shows no motion.
 - How it looks is judged by the owner on a Vercel preview, on a computer and a phone. Tests don't replace that.
+- Compare the complete control layouts in [06b](issues/release-one/06b-photo-page-controls.md). For [08b](issues/release-one/08b-bring-liquid-light-to-life.md), compare the same six Photos and include short recordings and frame rates from before and after the change in the pull request.
 
 ## Decided with the owner
 

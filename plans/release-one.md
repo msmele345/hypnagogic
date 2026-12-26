@@ -4,21 +4,29 @@ The order of work for [docs/spec.md](../docs/spec.md). What each step must achie
 
 ## Order
 
-Tickets in the same row can be worked at the same time once their own blockers are done.
+The rows show the build order. Each ticket can start as soon as its own blockers are done, even if other work in an earlier row is still open.
 
 | Step | Tickets | Where that leaves the site |
 | --- | --- | --- |
 | 1 | 01 Repo and storage | Everything has a home |
 | 2 | 02 One Photo on the internet | A real Photo on a preview address |
 | 3 | 03 Liquid light, 04 Import a batch into Nights | One Photo is alive, and 20 are sorted |
-| 4 | 05 Publish the first 13 Nights, 08 Still | All 20 are published, and motion can be stopped |
-| 5 | 06 Move between Photos, 07 Borrowed light, 13 Review sheet | The first version worth showing a friend |
-| 6 | 09 Sleep, wake and Drift, 10 Room view, 11 Night index, 12 Links, 14 Rearrange Nights, 15 Swap in full-size Originals | Every feature exists |
-| 7 | 16 Publish the new Photos, 17 Every screen shape, 18 Slow devices and lost GPU | The full collection, on every device |
-| 8 | 19 Measure and fix | Proven against every quality bar |
-| 9 | 20 Launch | Live |
+| 4 | 05 Publish the first 13 Nights | All 20 Photos are published |
+| 5 | 06 Move between Photos, 07 Borrowed light, 13 Review sheet | Visitors can explore all 13 Nights, including the Grey photos |
+| 6 | [06b Photo page controls](../docs/issues/release-one/06b-photo-page-controls.md), 14 Rearrange Nights, 15 Swap in full-size Originals | Previous and Next use the chosen layout for the full set of controls |
+| 7 | 08 Still, 11 Night index, 12 Links | Visitors can stop motion, find a Night and share a Photo |
+| 8 | [08b Bring Liquid light to life](../docs/issues/release-one/08b-bring-liquid-light-to-life.md) | The light follows the stage lamps and flows through each melt |
+| 9 | 09 Sleep, wake and Drift, 10 Room view | The controls and light carry through Sleep and Room view |
+| 10 | 16 Publish the new Photos, 17 Every screen shape, 18 Slow devices and lost GPU | The full collection, on every device |
+| 11 | 19 Measure and fix | Proven against every quality bar |
+| 12 | 20 Launch | Live |
 
 03 and 04 both build on 02 but touch different code, so they are the best pair to run in parallel.
+
+## Design reviews
+
+- **06b, after 06.** Compare at least two layouts with all six controls on a computer and phone. The owner reviews the chosen design on a Vercel preview. Only Previous and Next ship in 06b. Still, Night index and Share can follow independently in 08, 11 and 12.
+- **08b, after 06, 07 and 08.** The owner compares Liquid light on the same six Photos before and after the change on a computer and phone. Recordings show how the light moves and frame rates show the cost. Sleep and Room view build on both reviews in 09 and 10.
 
 ## The first 13 Nights
 
