@@ -46,4 +46,5 @@ Anything noticed during one ticket that belongs to another, one line each.
 
 - 15: `photos:add` recognizes a Photo by its Original's hash, so a full-size replacement under the same name would become a second Photo with a new link.
 - 04: only `2024_phish-2` and `2024_arc_expansions2` come out Grey when all 20 Originals are read, matching the table above.
-- 05: Renditions waiting in the Draft are named after their Original's hash, because a Photo has no `id` until it is published.
+- 05: Renditions keep the name the import gave them, after their Original's hash, so correcting an Artist before publishing leaves no strays in the container. Only the first Photo's are named after its `id`.
+- 13: the Draft keeps its entry for a Photo after it is published, and publish ignores it. Until the Review sheet exists, correct a published Photo in `catalog.json`.

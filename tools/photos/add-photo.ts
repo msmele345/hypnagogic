@@ -33,8 +33,11 @@ export async function addPhoto(
   const named = { ...details, artist: details.artist ?? known?.artist ?? existingNight?.artist }
   const id = known?.id ?? newPhotoId(catalog, named.date, titleOf(named, { ...existingNight, ...details }))
   const shared = catalog.photos.some((photo) => photo.nightId === existingNight?.id && photo.id !== id)
+  if (existingNight && shared) stopIfNightDiffers(existingNight, details)
   const night =
-    existingNight && shared ? unchanged(existingNight, details) : nightFrom(details, existingNight, id)
+    existingNight && shared
+      ? existingNight
+      : nightFrom(details, existingNight ?? { id: newNightId(catalog, details.date, details.venue), coverId: id })
   const ownArtist = named.artist === night.artist ? undefined : named.artist
 
   const { facts, files } = await preparePhoto(original, id, prepare)
@@ -61,35 +64,40 @@ export async function addPhoto(
 }
 
 /** A Night with this Photo alone in it takes the details given, and keeps the ones left out. */
-function nightFrom(details: Details, existing: Night | undefined, photoId: string): Night {
+function nightFrom(details: Details, existing: Pick<Night, 'id' | 'coverId'> & Partial<Night>): Night {
   const { date, venue, city } = details
-  const event = details.event ?? existing?.event
-  const artist = details.artist ?? existing?.artist
+  const event = details.event ?? existing.event
+  const artist = details.artist ?? existing.artist
   return {
-    id: existing?.id ?? `${date}-${slug(venue)}`,
+    id: existing.id,
     date,
     venue,
     city,
     ...(event && { event }),
     ...(artist && { artist }),
-    coverId: existing?.coverId ?? photoId,
+    coverId: existing.coverId,
   }
 }
 
-/** Adding one Photo must not rewrite what the others in its Night say. */
-function unchanged(night: Night, details: Details): Night {
+/** Adding a Photo must not rewrite what the others in its Night say. */
+export function stopIfNightDiffers(night: Night, details: Partial<Night>): void {
   for (const field of ['date', 'venue', 'city', 'event'] as const) {
     const given = details[field]
     if (given && given !== night[field]) {
       throw new Error(`${night.id} has other Photos, and its ${field} is "${night[field] ?? ''}", not "${given}"`)
     }
   }
-  return night
 }
 
-function newPhotoId(catalog: Catalog, date: string, title: string): string {
-  const base = `${slug(title)}-${date}`
-  const taken = new Set(catalog.photos.map(({ id }) => id))
+export const newPhotoId = ({ photos }: Catalog, date: string, title: string) =>
+  unusedId(`${slug(title)}-${date}`, photos)
+
+export const newNightId = ({ nights }: Catalog, date: string, venue: string) =>
+  unusedId(`${date}-${slug(venue)}`, nights)
+
+/** The first of `base`, `base-2`, `base-3` and so on that nothing has. */
+export function unusedId(base: string, existing: { id: string }[]): string {
+  const taken = new Set(existing.map(({ id }) => id))
   let id = base
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`
   return id

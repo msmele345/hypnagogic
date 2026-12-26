@@ -14,7 +14,8 @@
     "test": "vitest run",
     "test:browser": "playwright test",
     "photos:add": "node tools/photos/add.ts",
-    "photos:import": "node tools/photos/import.ts"
+    "photos:import": "node tools/photos/import.ts",
+    "photos:publish": "node tools/photos/publish.ts"
   },
   "dependencies": {
     "@fontsource-variable/climate-crisis": "^5.3.1",

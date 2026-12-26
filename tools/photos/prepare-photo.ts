@@ -29,7 +29,7 @@ export async function preparePhoto(
 
   const files = new Map<string, Buffer>()
   const addFile = (label: string | number, { bytes, extension, width, height }: PreparedFile): Rendition => {
-    const file = `${prefix}-${label}.${sha256(bytes).slice(0, 16)}.${extension}`
+    const file = `${prefix}-${label}.${contentHash(bytes)}.${extension}`
     files.set(file, bytes)
     return { file, width, height }
   }
@@ -57,6 +57,12 @@ export async function stopIfPrivate(files: PreparedPhoto['files']): Promise<void
     if (found.length > 0) throw new Error(`Stopped: ${file} still contains ${found.join(', ')} data`)
   }
 }
+
+/** Every Rendition of one Photo. */
+export const renditionsOf = ({ renditions: { avif, jpeg, preview } }: Pick<Photo, 'renditions'>) => [...avif, jpeg, preview]
+
+/** What a Rendition's file name says about its bytes. */
+export const contentHash = (bytes: Buffer) => sha256(bytes).slice(0, 16)
 
 export const sha256 = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex')
 

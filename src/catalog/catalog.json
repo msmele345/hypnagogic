@@ -7,6 +7,102 @@
       "city": "Chicago",
       "artist": "The Disco Biscuits",
       "coverId": "the-disco-biscuits-2024-08-29"
+    },
+    {
+      "id": "2019-08-02-st-augustine-amphitheatre",
+      "date": "2019-08-02",
+      "venue": "St. Augustine Amphitheatre",
+      "city": "St. Augustine",
+      "artist": "Widespread Panic",
+      "coverId": "widespread-panic-2019-08-02"
+    },
+    {
+      "id": "2023-10-21-riverside-theater",
+      "date": "2023-10-21",
+      "venue": "Riverside Theater",
+      "city": "Milwaukee",
+      "artist": "Widespread Panic",
+      "coverId": "widespread-panic-2023-10-21"
+    },
+    {
+      "id": "2024-11-09-radius",
+      "date": "2024-11-09",
+      "venue": "Radius",
+      "city": "Chicago",
+      "event": "909",
+      "coverId": "909-2024-11-09"
+    },
+    {
+      "id": "2024-09-01-union-park",
+      "date": "2024-09-01",
+      "venue": "Union Park",
+      "city": "Chicago",
+      "event": "ARC Music Festival",
+      "coverId": "arc-music-festival-2024-09-01-3"
+    },
+    {
+      "id": "2024-08-30-union-park",
+      "date": "2024-08-30",
+      "venue": "Union Park",
+      "city": "Chicago",
+      "event": "ARC Music Festival",
+      "coverId": "arc-music-festival-2024-08-30-2"
+    },
+    {
+      "id": "2024-05-24-allstate-arena",
+      "date": "2024-05-24",
+      "venue": "Allstate Arena",
+      "city": "Rosemont",
+      "artist": "Billy Strings",
+      "coverId": "billy-strings-2024-05-24"
+    },
+    {
+      "id": "2024-06-29-grant-park",
+      "date": "2024-06-29",
+      "venue": "Grant Park",
+      "city": "Chicago",
+      "event": "Boiler Room",
+      "coverId": "boiler-room-2024-06-29"
+    },
+    {
+      "id": "2024-10-25-dusable-roundhouse",
+      "date": "2024-10-25",
+      "venue": "DuSable Roundhouse",
+      "city": "Chicago",
+      "artist": "Chris Stussy",
+      "coverId": "chris-stussy-2024-10-25"
+    },
+    {
+      "id": "2024-08-03-grant-park",
+      "date": "2024-08-03",
+      "venue": "Grant Park",
+      "city": "Chicago",
+      "event": "Lollapalooza",
+      "coverId": "skrillex-2024-08-03"
+    },
+    {
+      "id": "2024-12-29-radius",
+      "date": "2024-12-29",
+      "venue": "Radius",
+      "city": "Chicago",
+      "artist": "Meduza",
+      "coverId": "meduza-2024-12-29"
+    },
+    {
+      "id": "2024-04-21-sphere",
+      "date": "2024-04-21",
+      "venue": "Sphere",
+      "city": "Las Vegas",
+      "artist": "Phish",
+      "coverId": "phish-2024-04-21"
+    },
+    {
+      "id": "2024-09-27-navy-pier",
+      "date": "2024-09-27",
+      "venue": "Navy Pier",
+      "city": "Chicago",
+      "artist": "Vintage Culture",
+      "coverId": "vintage-culture-2024-09-27"
     }
   ],
   "photos": [
@@ -69,6 +165,1178 @@
         "lamp": {
           "x": 0.347,
           "y": 0.647
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "widespread-panic-2019-08-02",
+      "nightId": "2019-08-02-st-augustine-amphitheatre",
+      "originalName": "2019_panic_staugie.jpg",
+      "originalHash": "446ff46f69dea3f9d062df557131ff6fb97e4ba2769312e44e15a24d36406b1a",
+      "description": "Seen from the back of a dark amphitheater, waves of small white lamps glow through amber haze above a band washed in red and blue, with yellow beams bursting from both sides of the stage.",
+      "width": 942,
+      "height": 707,
+      "renditions": {
+        "avif": [
+          {
+            "file": "446ff46f69dea3f9-768.50aa646998d576eb.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "446ff46f69dea3f9-942.0d8c2529b64c0de9.avif",
+            "width": 942,
+            "height": 707
+          }
+        ],
+        "jpeg": {
+          "file": "446ff46f69dea3f9-942.1b388a0e94cfb903.jpg",
+          "width": 942,
+          "height": 707
+        },
+        "preview": {
+          "file": "446ff46f69dea3f9-preview.8cca07d6bf462f50.jpg",
+          "width": 942,
+          "height": 495
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.717,
+            0.516,
+            0.398
+          ],
+          [
+            0.929,
+            0.741,
+            0.603
+          ],
+          [
+            0.403,
+            0.261,
+            0.189
+          ]
+        ],
+        "lamp": {
+          "x": 0.36,
+          "y": 0.464
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "widespread-panic-2023-10-21",
+      "nightId": "2023-10-21-riverside-theater",
+      "originalName": "2023_panic_milwaukee.jpg",
+      "originalHash": "1735efcd51565d98cf2adcf70ac26107d758e00019767d7ae51689da5adee6d0",
+      "takenAt": "2023-10-21T21:10:32",
+      "description": "Six musicians play on a wide stage under rows of orange cones of light, with deep blue beams crossing in from both sides and one pair of raised hands among the silhouetted crowd.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "1735efcd51565d98-768.650796779b1cc0c9.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "1735efcd51565d98-1600.c087a8395be303bf.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "1735efcd51565d98-1743.47766807c5bf4c21.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "1735efcd51565d98-1600.bd6e206d0ddd2eaf.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "1735efcd51565d98-preview.09564f8c3e1bad17.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.178,
+            0.002,
+            0.946
+          ],
+          [
+            0.468,
+            0.175,
+            0.294
+          ],
+          [
+            0.972,
+            0.445,
+            0.457
+          ]
+        ],
+        "lamp": {
+          "x": 0.462,
+          "y": 0.545
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "909-2024-11-09",
+      "nightId": "2024-11-09-radius",
+      "originalName": "2024_909Radius.jpg",
+      "originalHash": "c813eea6d78dd318afc105c4914d40c91c504efc176c18bee576aac8c7462bf0",
+      "takenAt": "2024-11-09T23:16:28",
+      "description": "Bright green beams fan up through haze in a dark hall, above a small lit figure at the decks and a screen of glowing teal shapes, seen over the shoulders of the crowd.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "c813eea6d78dd318-768.682623cdeb43d7b3.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "c813eea6d78dd318-1600.246b3c30a8c065ea.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "c813eea6d78dd318-1743.8366b0531f0ddcbf.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "c813eea6d78dd318-1600.bcbfd1dd7ee35f01.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "c813eea6d78dd318-preview.159523d2dcbd3714.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.064,
+            0.953,
+            0.028
+          ],
+          [
+            0.015,
+            0.464,
+            0.012
+          ],
+          [
+            0.024,
+            0.715,
+            0.014
+          ]
+        ],
+        "lamp": {
+          "x": 0.875,
+          "y": 0.143
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "arc-music-festival-2024-09-01",
+      "nightId": "2024-09-01-union-park",
+      "originalName": "2024_arc_expansions2.jpg",
+      "originalHash": "fd94897345516b7d82abcec048fa09e0dbeadc94c745fca91bb1267529b867a8",
+      "takenAt": "2024-09-01T19:23:05",
+      "description": "A crowd fills a park at dusk in front of a stage framed by leaning wooden triangles, under heavy trees dotted with small blue and orange lights.",
+      "width": 1708,
+      "height": 1281,
+      "renditions": {
+        "avif": [
+          {
+            "file": "fd94897345516b7d-768.c1e8f0f8bb8f9965.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "fd94897345516b7d-1600.a15a6a535f6417ba.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "fd94897345516b7d-1708.3c4298abf1a13c95.avif",
+            "width": 1708,
+            "height": 1281
+          }
+        ],
+        "jpeg": {
+          "file": "fd94897345516b7d-1600.1a1f3b4be5cf7d53.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "fd94897345516b7d-preview.081668ab34591eaa.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.992,
+            0.999,
+            0.99
+          ],
+          [
+            0.501,
+            0.505,
+            0.476
+          ],
+          [
+            0.722,
+            0.721,
+            0.694
+          ]
+        ],
+        "lamp": {
+          "x": 0.366,
+          "y": 0.536
+        },
+        "grey": true
+      }
+    },
+    {
+      "id": "arc-music-festival-2024-09-01-2",
+      "nightId": "2024-09-01-union-park",
+      "originalName": "2024_arc_expansions.jpg",
+      "originalHash": "c98027faba122df56d766e64d327c42dfdb4e9b26ac4d21a3f2cab58369a946c",
+      "takenAt": "2024-09-01T21:57:32",
+      "description": "Orange haze and slanted rows of white-hot lamps surround a stage under tall trees, as a toy giraffe on a pole rises above a packed crowd.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "c98027faba122df5-768.80385326cddaa62a.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "c98027faba122df5-1600.6713216ac9b5336d.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "c98027faba122df5-1743.9b3e67b2771688bc.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "c98027faba122df5-1600.1fb356452ceffaae.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "c98027faba122df5-preview.29b81f16718caa00.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.763,
+            0.506,
+            0.137
+          ],
+          [
+            0.959,
+            0.768,
+            0.218
+          ],
+          [
+            0.598,
+            0.375,
+            0.086
+          ]
+        ],
+        "lamp": {
+          "x": 0.955,
+          "y": 0.545
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "arc-music-festival-2024-09-01-3",
+      "nightId": "2024-09-01-union-park",
+      "originalName": "2024_arc.jpg",
+      "originalHash": "e348439ff38b15c9464fe2ea637685c9dce667e32ba52e843f9db6b7c4717072",
+      "takenAt": "2024-09-01T21:59:26",
+      "description": "A giant sculpted head with a turquoise crown and mushrooms growing from it stands lit above a night crowd, with orange lamps glowing in the trees behind.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "e348439ff38b15c9-768.621685a7e50e89d5.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "e348439ff38b15c9-1600.24e65086e4d4361f.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "e348439ff38b15c9-1743.8bb10aafdb40811d.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "e348439ff38b15c9-1600.4c9abd9a42b36c48.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "e348439ff38b15c9-preview.2d976510e1c95034.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.021,
+            0.951,
+            0.307
+          ],
+          [
+            0.927,
+            0.514,
+            0.224
+          ],
+          [
+            0.367,
+            0.176,
+            0.062
+          ]
+        ],
+        "lamp": {
+          "x": 0.705,
+          "y": 0.481
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "arc-music-festival-2024-08-30",
+      "nightId": "2024-08-30-union-park",
+      "originalName": "2024_arcEllrow.jpg",
+      "originalHash": "a5a26c7a9f9ae61b480849bd7c5af37809b37785cd2c77867bfbecdc9ece963a",
+      "takenAt": "2024-08-30T18:24:52",
+      "description": "A crowd with raised phones dances beneath a vast tent painted in stars and waves of green, blue, purple and pink, with patterned giant figures around a pink elrow sign.",
+      "width": 1708,
+      "height": 1281,
+      "renditions": {
+        "avif": [
+          {
+            "file": "a5a26c7a9f9ae61b-768.850c5810a2379d8a.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "a5a26c7a9f9ae61b-1600.ab63c349476cedfb.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "a5a26c7a9f9ae61b-1708.117ebc5769b9180c.avif",
+            "width": 1708,
+            "height": 1281
+          }
+        ],
+        "jpeg": {
+          "file": "a5a26c7a9f9ae61b-1600.46d4d9559e1040bc.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "a5a26c7a9f9ae61b-preview.c3517ddd3fb9ecb1.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.006,
+            0.355,
+            0.93
+          ],
+          [
+            0.199,
+            0.688,
+            0.402
+          ],
+          [
+            0.013,
+            0.445,
+            0.366
+          ]
+        ],
+        "lamp": {
+          "x": 0.16,
+          "y": 0.622
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "arc-music-festival-2024-08-30-2",
+      "nightId": "2024-08-30-union-park",
+      "originalName": "2024_arc_main.jpg",
+      "originalHash": "cd6ce7368dd919a7fb667b6c0d3156b8cfe82355ee4657856f41bf0eabebc334",
+      "takenAt": "2024-08-30T20:15:58",
+      "description": "The ARC main stage glows with swirling red, blue and white screens between towers of warm lamps, while pale blue beams rise into the night sky over a huge crowd.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "cd6ce7368dd919a7-768.9a609a6381b0e9de.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "cd6ce7368dd919a7-1600.ab94a32b58064664.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "cd6ce7368dd919a7-1743.0d1f0d28e328e61d.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "cd6ce7368dd919a7-1600.96cbce9b5efd0e08.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "cd6ce7368dd919a7-preview.eddfbb7526a70916.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.97,
+            0.861,
+            0.555
+          ],
+          [
+            0.933,
+            0.22,
+            0.376
+          ],
+          [
+            0.173,
+            0.183,
+            0.2
+          ]
+        ],
+        "lamp": {
+          "x": 0.772,
+          "y": 0.671
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "billy-strings-2024-05-24",
+      "nightId": "2024-05-24-allstate-arena",
+      "originalName": "2024_billy_strings.jpg",
+      "originalHash": "26b9fbf4e55a0c97e5e356e9bd1b852d6d6e419f9c10debb4bc2d7b6d46ad707",
+      "takenAt": "2024-05-24T21:05:49",
+      "description": "Five string players stand in a row on a stage flooded with magenta light, in front of a huge set with a weeping blue face, red lips and the name Billy Strings.",
+      "width": 1279,
+      "height": 959,
+      "renditions": {
+        "avif": [
+          {
+            "file": "26b9fbf4e55a0c97-768.7cdcdd02dd7a047f.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "26b9fbf4e55a0c97-1279.97b42d7efd5ebe54.avif",
+            "width": 1279,
+            "height": 959
+          }
+        ],
+        "jpeg": {
+          "file": "26b9fbf4e55a0c97-1279.95534088f165f81e.jpg",
+          "width": 1279,
+          "height": 959
+        },
+        "preview": {
+          "file": "26b9fbf4e55a0c97-preview.05a89818b2ad9b42.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.86,
+            0.128,
+            0.362
+          ],
+          [
+            0.321,
+            0.052,
+            0.16
+          ],
+          [
+            0.61,
+            0.14,
+            0.328
+          ]
+        ],
+        "lamp": {
+          "x": 0.516,
+          "y": 0.133
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "the-disco-biscuits-2024-08-29-2",
+      "nightId": "2024-08-29-thalia-hall",
+      "originalName": "2024_biscuits_thalia2.jpg",
+      "originalHash": "6afa08ed5cdf5c11c1394391d2cbfd037cd77610e37a3c7b9817e8ec616defb5",
+      "takenAt": "2024-08-29T23:17:35",
+      "description": "Green and yellow lasers with red edges crisscross over the whole room from the front of the stage, turning the musicians and the crowd into silhouettes against gold haze.",
+      "width": 1524,
+      "height": 1143,
+      "renditions": {
+        "avif": [
+          {
+            "file": "6afa08ed5cdf5c11-768.3c30a7064b2eb31c.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "6afa08ed5cdf5c11-1524.eb23f18e3a64bfde.avif",
+            "width": 1524,
+            "height": 1143
+          }
+        ],
+        "jpeg": {
+          "file": "6afa08ed5cdf5c11-1524.0db311bcc93d2787.jpg",
+          "width": 1524,
+          "height": 1143
+        },
+        "preview": {
+          "file": "6afa08ed5cdf5c11-preview.a801b6aaf854781c.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.84,
+            0.823,
+            0.165
+          ],
+          [
+            0.364,
+            0.395,
+            0.037
+          ],
+          [
+            0.575,
+            0.601,
+            0.142
+          ]
+        ],
+        "lamp": {
+          "x": 0.335,
+          "y": 0.593
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "boiler-room-2024-06-29",
+      "nightId": "2024-06-29-grant-park",
+      "originalName": "2024_boiler_room.jpg",
+      "originalHash": "5e90b68ffe51c0d008109e7b13b13b2cacfef0107b3d4a3c115487f7db666646",
+      "takenAt": "2024-06-29T21:08:08",
+      "description": "A crowd gathers in a park at dusk among red flares of light and drifting smoke, with the Chicago skyline lit up in rainbow colors behind the trees.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "5e90b68ffe51c0d0-768.2cce8c78288b58dd.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "5e90b68ffe51c0d0-1600.d90bb9e302d7ab36.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "5e90b68ffe51c0d0-1743.fea572ba8865f372.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "5e90b68ffe51c0d0-1600.096a82574170b604.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "5e90b68ffe51c0d0-preview.b73c52ed4a1707c0.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.584,
+            0.656,
+            0.736
+          ],
+          [
+            0.946,
+            0.24,
+            0.225
+          ],
+          [
+            0.979,
+            0.733,
+            0.592
+          ]
+        ],
+        "lamp": {
+          "x": 0.205,
+          "y": 0.373
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "chris-stussy-2024-10-25",
+      "nightId": "2024-10-25-dusable-roundhouse",
+      "originalName": "2024_chrisStussyRoundHouse.jpg",
+      "originalHash": "ad311404628e310ca2b08712f5717bbe8b14df4ad02f6475e4795bac6e9f0b32",
+      "takenAt": "2024-10-26T00:51:50",
+      "description": "Red lasers cross beneath the wooden dome of a round hall ringed with small windows, while upright tubes of teal light glow through haze on both sides of a packed crowd.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "ad311404628e310c-768.cd98420094b439bd.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "ad311404628e310c-1600.32b49045c19c171d.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "ad311404628e310c-1743.f8b936565d782e62.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "ad311404628e310c-1600.4eb39222b96ffa52.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "ad311404628e310c-preview.219461b19ff7e047.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.113,
+            0.76,
+            0.727
+          ],
+          [
+            0.633,
+            0.14,
+            0.168
+          ],
+          [
+            0.966,
+            0.159,
+            0.258
+          ]
+        ],
+        "lamp": {
+          "x": 0.954,
+          "y": 0.603
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "skrillex-2024-08-03",
+      "nightId": "2024-08-03-grant-park",
+      "originalName": "2024_lolla1.jpg",
+      "originalHash": "2e794d1af1f0d8ace9891f3c78337fb8103e7b7f77dea0d7ab04ccf148215809",
+      "takenAt": "2024-08-03T21:45:53",
+      "artist": "Skrillex",
+      "description": "A jagged red emblem hangs on a dark stage above a wall of blazing golden lamps, with smoke drifting over a crowd of silhouettes and raised hands.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "2e794d1af1f0d8ac-768.71b7cc1141da6c43.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "2e794d1af1f0d8ac-1600.8cacd6348da038c1.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "2e794d1af1f0d8ac-1743.bdb514d2fa071b2d.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "2e794d1af1f0d8ac-1600.8c25ae5e3692a20d.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "2e794d1af1f0d8ac-preview.e204188056230c7e.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.839,
+            0.578,
+            0.267
+          ],
+          [
+            0.482,
+            0.32,
+            0.152
+          ],
+          [
+            0.657,
+            0.451,
+            0.221
+          ]
+        ],
+        "lamp": {
+          "x": 0.334,
+          "y": 0.602
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "lollapalooza-2024-08-03",
+      "nightId": "2024-08-03-grant-park",
+      "originalName": "2024_lolla2.jpg",
+      "originalHash": "ac1f3e55281e6944a9302bfb684dc256eb0c35bcb14f1937fd30c58193541d29",
+      "takenAt": "2024-08-03T21:52:20",
+      "description": "Festivalgoers stroll down a wide closed street at night between tents and streetlights, with the lit Chicago skyline under heavy clouds ahead of them.",
+      "width": 1708,
+      "height": 1281,
+      "renditions": {
+        "avif": [
+          {
+            "file": "ac1f3e55281e6944-768.881662379bd1e9cd.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "ac1f3e55281e6944-1600.be3ea71d1afedc01.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "ac1f3e55281e6944-1708.16aa7949a7ab5b4c.avif",
+            "width": 1708,
+            "height": 1281
+          }
+        ],
+        "jpeg": {
+          "file": "ac1f3e55281e6944-1600.7ad022a4bbecde87.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "ac1f3e55281e6944-preview.0e0612aed2913340.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.562,
+            0.496,
+            0.337
+          ],
+          [
+            0.986,
+            0.976,
+            0.784
+          ],
+          [
+            0.778,
+            0.71,
+            0.534
+          ]
+        ],
+        "lamp": {
+          "x": 0.124,
+          "y": 0.669
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "meduza-2024-12-29",
+      "nightId": "2024-12-29-radius",
+      "originalName": "2024_meduza_radius.jpg",
+      "originalHash": "05439e79b2d08f1c38f994b3113665580db6fd883a3497a3d64f642d517b9f51",
+      "takenAt": "2024-12-30T01:58:29",
+      "description": "Thick white beams cut through red haze in a warehouse hall, crossing in front of tall screens patterned with electric white lines above a dense crowd.",
+      "width": 2286,
+      "height": 1714,
+      "renditions": {
+        "avif": [
+          {
+            "file": "05439e79b2d08f1c-768.b1e6b6854207309f.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "05439e79b2d08f1c-1600.2bd8c834fc625931.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "05439e79b2d08f1c-2286.31ebbdefdc76a1c4.avif",
+            "width": 2286,
+            "height": 1714
+          }
+        ],
+        "jpeg": {
+          "file": "05439e79b2d08f1c-1600.953a49f1bae49f57.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "05439e79b2d08f1c-preview.b45cf15b09045605.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.559,
+            0.249,
+            0.248
+          ],
+          [
+            0.962,
+            0.142,
+            0.165
+          ],
+          [
+            0.831,
+            0.784,
+            0.75
+          ]
+        ],
+        "lamp": {
+          "x": 0.691,
+          "y": 0.472
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "phish-2024-04-21",
+      "nightId": "2024-04-21-sphere",
+      "originalName": "2024_phishAtTheSphere.jpg",
+      "originalHash": "5ccfa141964684b2473709eee04eb4e48d919f20909e71c1fe8f9abeb9de71a9",
+      "takenAt": "2024-04-21T20:43:11",
+      "description": "Towering pink and coral clouds fill a deep blue sky on the giant screen inside Sphere, dwarfing a band in orange light and the crowd rising up the seats beside it.",
+      "width": 1708,
+      "height": 1281,
+      "renditions": {
+        "avif": [
+          {
+            "file": "5ccfa141964684b2-768.5d096d06ca32966a.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "5ccfa141964684b2-1600.df2deb7fece01442.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "5ccfa141964684b2-1708.46662dcfac00f398.avif",
+            "width": 1708,
+            "height": 1281
+          }
+        ],
+        "jpeg": {
+          "file": "5ccfa141964684b2-1600.43e5af4314da31d2.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "5ccfa141964684b2-preview.78c17eb339abbe03.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.973,
+            0.376,
+            0.612
+          ],
+          [
+            0.05,
+            0.009,
+            0.834
+          ],
+          [
+            0.598,
+            0.321,
+            0.937
+          ]
+        ],
+        "lamp": {
+          "x": 0.598,
+          "y": 0.52
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "phish-2024-04-21-2",
+      "nightId": "2024-04-21-sphere",
+      "originalName": "2024_phish_sphere.jpg",
+      "originalHash": "5b78ccc2f47805c649e61f511c05afd6d364d48c57fb33a6b69b2a78e4737426",
+      "takenAt": "2024-04-21T22:15:15",
+      "description": "Liquid turquoise shapes edged in pink and green float across the enormous curved screen inside Sphere, above a small violet stage and thousands of people.",
+      "width": 1279,
+      "height": 959,
+      "renditions": {
+        "avif": [
+          {
+            "file": "5b78ccc2f47805c6-768.13157b5e7569f679.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "5b78ccc2f47805c6-1279.51779cbc0bc6f3f9.avif",
+            "width": 1279,
+            "height": 959
+          }
+        ],
+        "jpeg": {
+          "file": "5b78ccc2f47805c6-1279.05095cbc63b2e0ab.jpg",
+          "width": 1279,
+          "height": 959
+        },
+        "preview": {
+          "file": "5b78ccc2f47805c6-preview.7788d187a7f17bb7.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.222,
+            0.91,
+            0.948
+          ],
+          [
+            0.093,
+            0.334,
+            0.422
+          ],
+          [
+            0.122,
+            0.657,
+            0.742
+          ]
+        ],
+        "lamp": {
+          "x": 0.914,
+          "y": 0.1
+        },
+        "grey": false
+      }
+    },
+    {
+      "id": "phish-2024-04-21-3",
+      "nightId": "2024-04-21-sphere",
+      "originalName": "2024_phish-2.jpg",
+      "originalHash": "42be4641b66ce1722f8b4995e0f24edec945ecae634899b1c82e957fcaac033a",
+      "takenAt": "2024-04-21T22:44:49",
+      "description": "Rings of tiny white and pale green lights spiral toward a dark center on the ceiling of Sphere, with a sliver of violet-lit crowd far below.",
+      "width": 980,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "42be4641b66ce172-768.4ca9be60de2d4392.avif",
+            "width": 768,
+            "height": 1024
+          },
+          {
+            "file": "42be4641b66ce172-980.c1463c4e31c985d8.avif",
+            "width": 980,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "42be4641b66ce172-980.4f63689ceb2030bf.jpg",
+          "width": 980,
+          "height": 1307
+        },
+        "preview": {
+          "file": "42be4641b66ce172-preview.6d6db08e111d8858.jpg",
+          "width": 980,
+          "height": 515
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.999,
+            0.999,
+            0.973
+          ],
+          [
+            0.123,
+            0.123,
+            0.095
+          ],
+          [
+            0.511,
+            0.506,
+            0.467
+          ]
+        ],
+        "lamp": {
+          "x": 0.566,
+          "y": 0.078
+        },
+        "grey": true
+      }
+    },
+    {
+      "id": "vintage-culture-2024-09-27",
+      "nightId": "2024-09-27-navy-pier",
+      "originalName": "2024_vintage_culture.jpg",
+      "originalHash": "845485ab8e1337bf6df60d23a6c414365d07c9e595d3602169f00b06c4fc49de",
+      "takenAt": "2024-09-27T18:57:05",
+      "description": "Violet stage light and smoke meet an orange sunset beside a curved brick building, as a crowd faces two DJs on an outdoor stage.",
+      "width": 1743,
+      "height": 1307,
+      "renditions": {
+        "avif": [
+          {
+            "file": "845485ab8e1337bf-768.59854744762b7676.avif",
+            "width": 768,
+            "height": 576
+          },
+          {
+            "file": "845485ab8e1337bf-1600.0b1a495b31703140.avif",
+            "width": 1600,
+            "height": 1200
+          },
+          {
+            "file": "845485ab8e1337bf-1743.31e86bf98b5419a7.avif",
+            "width": 1743,
+            "height": 1307
+          }
+        ],
+        "jpeg": {
+          "file": "845485ab8e1337bf-1600.bc985a6fdf373ecf.jpg",
+          "width": 1600,
+          "height": 1200
+        },
+        "preview": {
+          "file": "845485ab8e1337bf-preview.99f67e6c8f78e892.jpg",
+          "width": 1200,
+          "height": 630
+        }
+      },
+      "light": {
+        "colors": [
+          [
+            0.41,
+            0.387,
+            0.727
+          ],
+          [
+            0.993,
+            0.721,
+            0.287
+          ],
+          [
+            0.606,
+            0.589,
+            0.951
+          ]
+        ],
+        "lamp": {
+          "x": 0.526,
+          "y": 0.558
         },
         "grey": false
       }
