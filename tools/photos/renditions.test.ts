@@ -5,12 +5,13 @@ import { prepareRenditions } from './renditions.ts'
 
 const sizes = (list: { width: number; height: number }[]) => list.map(({ width, height }) => [width, height])
 
+// Encoding a full-size picture takes about 5 seconds on GitHub's machines, the usual limit for a test.
 test('makes every size in the spec from a large Original', async () => {
   const { width, height, avif, jpeg, preview } = await prepareRenditions(await phoneOriginal(4032, 3024))
   expect([width, height]).toEqual([4032, 3024])
   expect(sizes(avif)).toEqual([[768, 576], [1600, 1200], [2880, 2160]])
   expect(sizes([jpeg, preview])).toEqual([[1600, 1200], [1200, 630]])
-})
+}, 30_000)
 
 test('stops at the size of a smaller Original', async () => {
   const { avif, jpeg, preview } = await prepareRenditions(await phoneOriginal(1000, 500))
