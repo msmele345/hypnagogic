@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { nightDateOf, openingPhoto, photoOrder, titleOf } from './photos.ts'
+import { nightDateOf, photoOrder, titleOf } from './photos.ts'
 import { sampleCatalog } from './sample.ts'
 
 test('the title is the Artist, or the Event, or the Venue, in that order', () => {
@@ -21,7 +21,7 @@ test('the site opens on the newest Night’s Cover', () => {
   catalog.photos.push({ ...photo!, id: 'newer-2', nightId: 'newer' })
   catalog.photos.push({ ...photo!, id: 'older-1', nightId: 'older' })
 
-  const { photo: opening, night: openingNight } = openingPhoto(catalog)
+  const { photo: opening, night: openingNight } = photoOrder(catalog).opening
   expect([opening.id, openingNight.id]).toEqual(['newer-2', 'newer'])
 })
 

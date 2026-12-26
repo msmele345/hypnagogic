@@ -29,6 +29,34 @@
   }
 }
 
+.photo-page article {
+  width: var(--photo-width);
+}
+
+/* Keep the controls in view when the phone turns sideways. Match the Rendition sizes in PhotoArticle. */
+@media (min-width: 36rem) and (max-height: 35rem) {
+  .photo-page article:not([hidden]) {
+    width: auto;
+    display: grid;
+    grid-template-columns: var(--sideways-width) min(45vw, 24rem);
+    gap: 1.5rem;
+    align-items: center;
+  }
+
+  .photo-page .caption {
+    padding-top: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .photo-page .caption::before {
+    inset: -2rem -3rem -2rem -1rem;
+  }
+
+  .photo-page h1 {
+    font-size: 1.625rem;
+  }
+}
+
 .photo {
   position: relative;
 }
@@ -123,8 +151,23 @@
   background: rgb(0 0 0 / 0.9);
   padding: 0.5rem 0.5rem 0.5rem 1rem;
   border-radius: 2rem;
-  bottom: 4.5rem;
+  position: relative;
+  bottom: auto;
+  grid-row: 2;
   z-index: 1;
+}
+
+@media (min-width: 36rem) {
+  .load-error {
+    position: absolute;
+    grid-row: auto;
+    right: 1rem;
+    bottom: 0.5rem;
+  }
+
+  .photo-page:has(.load-error) nav {
+    left: 1rem;
+  }
 }
 
 /* Leave the controls in place and available throughout the melt. */
@@ -132,7 +175,7 @@
   view-transition-name: none;
 }
 
-.photo-page article:not([hidden]) {
+:root:active-view-transition .photo-page article:not([hidden]) {
   view-transition-name: photo;
 }
 

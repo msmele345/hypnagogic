@@ -153,3 +153,13 @@ test('a single polite announcement changes even when consecutive Photos have the
   expect(announcement.textContent).toBe('Phish')
   expect(announcement.firstChild).not.toBe(first)
 })
+
+test('returning to a preloaded Photo waits for its new light to draw', () => {
+  showPhotos()
+  fireEvent.click(screen.getByText('first frame'))
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(screen.getByRole('heading').textContent).toBe('Phish')
+  expect(getComputedStyle(screen.getByTestId('light').parentElement!).opacity).toBe('0')
+})

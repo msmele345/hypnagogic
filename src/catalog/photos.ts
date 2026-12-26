@@ -16,7 +16,8 @@ export function photoOrder(catalog: Catalog) {
       .sort((a, b) => {
         if (a.id === night.coverId) return -1
         if (b.id === night.coverId) return 1
-        return (a.takenAt ?? 'z').localeCompare(b.takenAt ?? 'z')
+        if (!a.takenAt) return b.takenAt ? 1 : 0
+        return b.takenAt ? a.takenAt.localeCompare(b.takenAt) : -1
       })
       .map((photo) => ({ photo, night })))
 
@@ -24,13 +25,10 @@ export function photoOrder(catalog: Catalog) {
     opening: entries[0]!,
     find: (id: string) => entries.find(({ photo }) => photo.id === id),
     move(current: PhotoWithNight, step: 1 | -1) {
-      return entries[(entries.indexOf(current) + step + entries.length) % entries.length]!
+      const index = entries.findIndex(({ photo }) => photo.id === current.photo.id)
+      return entries[(index + step + entries.length) % entries.length]!
     },
   }
-}
-
-export function openingPhoto(catalog: Catalog) {
-  return photoOrder(catalog).opening
 }
 
 /** The date of the Night a Photo belongs to. Before 6 am it is still the night before. */

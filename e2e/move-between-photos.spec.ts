@@ -77,9 +77,23 @@ test('a refused neighbor leaves the current Photo in place and Retry requests it
   await expect(page.getByRole('alert')).toBeVisible()
   await expect(page.getByRole('heading')).toHaveText('Meduza')
   await expect(page).toHaveURL('/')
+  const alert = (await page.getByRole('alert').boundingBox())!
+  const caption = (await page.getByText(/December 29, 2024/).boundingBox())!
+  expect(caption.y + caption.height).toBeLessThanOrEqual(alert.y)
   refuse = false
-  await page.getByRole('button', { name: 'Retry' }).click()
+  await page.getByRole('button', { name: 'Retry' }).press('Enter')
+  await expect(page.getByRole('button', { name: 'Next' })).toBeFocused()
   await expect(page.getByRole('heading')).toHaveText('909')
   await expect(page).toHaveURL('/photo/909-2024-11-09')
   await loaded(page)
+})
+
+test('the navigation stays in view on a sideways phone with a portrait Photo', async ({ page }) => {
+  await page.setViewportSize({ width: 667, height: 375 })
+  await page.goto('/photo/phish-2024-04-21-3')
+  await loaded(page)
+  await expect(page.getByRole('img')).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByRole('heading')).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByRole('button', { name: 'Previous' })).toBeInViewport({ ratio: 0.99 })
+  await expect(page.getByRole('button', { name: 'Next' })).toBeInViewport({ ratio: 0.99 })
 })
