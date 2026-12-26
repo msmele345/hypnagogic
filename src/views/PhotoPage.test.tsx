@@ -6,12 +6,15 @@ import { PhotoPage } from './PhotoPage.tsx'
 
 vi.mock('../light/LightStage.tsx', () => import('../light/LightStage.fake.tsx'))
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  history.replaceState(null, '', '/')
+})
 
 const show = (change: (catalog: ReturnType<typeof sampleCatalog>) => void = () => {}) => {
   const catalog = sampleCatalog()
   change(catalog)
-  render(<PhotoPage photo={catalog.photos[0]!} night={catalog.nights[0]!} />)
+  render(<PhotoPage catalog={catalog} />)
 }
 
 test('shows the title, Venue, city, date and time taken', () => {
@@ -83,4 +86,70 @@ test('the wash behind the Photo is made of its three main colors', () => {
     '90% 10% 20%',
     '10% 80% 30%',
   ])
+})
+
+function showPhotos() {
+  show(({ photos }) => {
+    const cover = photos[0]!
+    photos.push(
+      { ...cover, id: 'second', artist: 'Second', description: 'Red lasers.' },
+      { ...cover, id: 'third', artist: 'Third', description: 'Green lasers.' },
+      { ...cover, id: 'fourth', artist: 'Fourth', description: 'Blue lasers.' },
+    )
+  })
+  fireEvent.load(screen.getByRole('img'))
+}
+
+test('Next keeps the Photo and title together while loading, and Previous goes back', () => {
+  showPhotos()
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(screen.getByRole('heading').textContent).toBe('Phish')
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  expect(screen.getByRole('img').getAttribute('alt')).toBe('Red lasers.')
+  expect(screen.getByRole('heading').textContent).toBe('Second')
+  expect(screen.getByTestId('light').dataset.inputs).toContain('second')
+  fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
+  expect(screen.getByRole('heading').textContent).toBe('Phish')
+})
+
+test('a failed preload stays quiet until requested, then Retry keeps the current Photo until success', () => {
+  showPhotos()
+  fireEvent.error(screen.getByAltText('Red lasers.'))
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(screen.getByRole('alert').textContent).toMatch(/couldn’t load/i)
+  expect(screen.getByRole('heading').textContent).toBe('Phish')
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect(screen.getByRole('heading').textContent).toBe('Phish')
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  expect(screen.getByRole('heading').textContent).toBe('Second')
+})
+
+test('a direct link opens that Photo and arrow keys replace its address without adding Back entries', () => {
+  history.replaceState(null, '', '/photo/second')
+  const length = history.length
+  showPhotos()
+  expect(screen.getByRole('heading').textContent).toBe('Second')
+  fireEvent.load(screen.getByAltText('Green lasers.'))
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(location.pathname).toBe('/photo/third')
+  expect(screen.getByRole('heading').textContent).toBe('Third')
+  fireEvent.keyDown(window, { key: 'ArrowLeft' })
+  expect(location.pathname).toBe('/photo/second')
+  expect(history.length).toBe(length)
+})
+
+test('a single polite announcement changes even when consecutive Photos have the same title', () => {
+  show(({ photos }) => photos.push({ ...photos[0]!, id: 'other', description: 'More blue light.' }))
+  const announcement = screen.getByRole('status')
+  expect(announcement.textContent).toBe('')
+  fireEvent.load(screen.getByAltText('More blue light.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(announcement.textContent).toBe('Phish')
+  const first = announcement.firstChild
+  fireEvent.load(screen.getByAltText('A band on stage under a dome of blue light.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(announcement.textContent).toBe('Phish')
+  expect(announcement.firstChild).not.toBe(first)
 })

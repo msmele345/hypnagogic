@@ -5,12 +5,32 @@ export function titleOf(photo: Pick<Photo, 'artist'>, night: Pick<Night, 'artist
   return photo.artist ?? night.artist ?? night.event ?? night.venue
 }
 
-/** The newest Night's Cover, which the site opens on. */
-export function openingPhoto(catalog: Catalog): { photo: Photo; night: Night } {
-  const night = catalog.nights.reduce((newest, other) => (other.date > newest.date ? other : newest))
-  const photo = catalog.photos.find(({ id }) => id === night.coverId)
-  if (!photo) throw new Error(`The Catalog has no Cover for ${night.id}`)
-  return { photo, night }
+export type PhotoWithNight = { photo: Photo; night: Night }
+
+/** Each Night starts at its Cover. Unknown times follow known times, with ties in Catalog order. */
+export function photoOrder(catalog: Catalog) {
+  const entries = catalog.nights
+    .toSorted((a, b) => b.date.localeCompare(a.date))
+    .flatMap((night) => catalog.photos
+      .filter((photo) => photo.nightId === night.id)
+      .sort((a, b) => {
+        if (a.id === night.coverId) return -1
+        if (b.id === night.coverId) return 1
+        return (a.takenAt ?? 'z').localeCompare(b.takenAt ?? 'z')
+      })
+      .map((photo) => ({ photo, night })))
+
+  return {
+    opening: entries[0]!,
+    find: (id: string) => entries.find(({ photo }) => photo.id === id),
+    move(current: PhotoWithNight, step: 1 | -1) {
+      return entries[(entries.indexOf(current) + step + entries.length) % entries.length]!
+    },
+  }
+}
+
+export function openingPhoto(catalog: Catalog) {
+  return photoOrder(catalog).opening
 }
 
 /** The date of the Night a Photo belongs to. Before 6 am it is still the night before. */

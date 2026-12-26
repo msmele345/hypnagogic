@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { nightDateOf, openingPhoto, titleOf } from './photos.ts'
+import { nightDateOf, openingPhoto, photoOrder, titleOf } from './photos.ts'
 import { sampleCatalog } from './sample.ts'
 
 test('the title is the Artist, or the Event, or the Venue, in that order', () => {
@@ -35,4 +35,29 @@ test.each([
   ['2025-01-01T03:15:00', '2024-12-31'],
 ])('a Photo taken at %s belongs to the Night of %s', (takenAt, date) => {
   expect(nightDateOf(takenAt)).toBe(date)
+})
+
+test('Next plays Covers first and other Photos in time order, Previous reverses it, and both wrap', () => {
+  const catalog = sampleCatalog()
+  const night = catalog.nights[0]!
+  const photo = catalog.photos[0]!
+  catalog.nights.push({ ...night, id: 'older', date: '2023-10-21', coverId: 'last' })
+  catalog.nights.push({ ...night, id: 'newer', date: '2024-12-29', coverId: 'first' })
+  catalog.photos.push(
+    { ...photo, id: 'last', nightId: 'older' },
+    { ...photo, id: 'after-midnight', takenAt: '2024-04-22T01:00:00' },
+    { ...photo, id: 'first', nightId: 'newer' },
+    { ...photo, id: 'early', takenAt: '2024-04-21T19:00:00' },
+  )
+
+  const order = photoOrder(catalog)
+  const walk = (step: 1 | -1) => {
+    let current = order.opening
+    return Array.from({ length: 5 }, () => {
+      current = order.move(current, step)
+      return current.photo.id
+    })
+  }
+  expect(walk(1)).toEqual(['phish-2024-04-21', 'early', 'after-midnight', 'last', 'first'])
+  expect(walk(-1)).toEqual(['last', 'after-midnight', 'early', 'phish-2024-04-21', 'first'])
 })

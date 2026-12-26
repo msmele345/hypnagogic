@@ -3,7 +3,9 @@
   min-height: 100svh;
   display: grid;
   place-items: center;
-  padding: 1rem;
+  position: relative;
+  padding: 1rem 1rem 5rem;
+  touch-action: pan-y pinch-zoom;
   /* The shade under the text reaches past a narrow page. */
   overflow-x: clip;
 
@@ -69,4 +71,87 @@
   margin: 0;
   font-size: 1.0625rem;
   line-height: 1.5;
+}
+
+.announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.photo-page nav,
+.load-error {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  position: absolute;
+  bottom: 1rem;
+}
+
+.photo-page button {
+  font: inherit;
+  font-weight: 600;
+  color: white;
+  cursor: pointer;
+  border-radius: 2rem;
+  padding: 0 1.125rem;
+  min-height: 2.75rem;
+  border: 1px solid rgb(255 255 255 / 0.55);
+  background: rgb(0 0 0 / 0.72);
+}
+
+.photo-page button span {
+  font-size: 1.25rem;
+  margin-inline: 0.125rem;
+}
+
+.photo-page button:hover,
+.photo-page button:focus-visible {
+  background: white;
+  color: black;
+}
+
+.photo-page button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 6px black;
+}
+
+.load-error {
+  background: rgb(0 0 0 / 0.9);
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  border-radius: 2rem;
+  bottom: 4.5rem;
+  z-index: 1;
+}
+
+/* Leave the controls in place and available throughout the melt. */
+:root {
+  view-transition-name: none;
+}
+
+.photo-page article:not([hidden]) {
+  view-transition-name: photo;
+}
+
+::view-transition {
+  pointer-events: none;
+  /* The captured light extends past the Photo. Fade it out before it can cover the buttons. */
+  mask-image: linear-gradient(to top, transparent 4.25rem, black 6rem);
+}
+
+::view-transition-old(photo) {
+  animation: melt 2s ease-in-out both;
+}
+
+::view-transition-new(photo) {
+  animation: melt 2s ease-in-out reverse both;
+}
+
+@keyframes melt {
+  0% { opacity: 1; filter: blur(0); }
+  65% { filter: blur(1.25rem); }
+  100% { opacity: 0; filter: blur(2rem); }
 }
