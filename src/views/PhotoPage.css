@@ -1,10 +1,16 @@
+:root {
+  --controls-bottom: calc(1rem + env(safe-area-inset-bottom));
+}
+
 .photo-page {
   box-sizing: border-box;
-  min-height: 100svh;
+  height: 100svh;
+  grid-template-rows: minmax(0, 1fr) auto auto;
+  grid-template-columns: 100%;
   display: grid;
   place-items: center;
   position: relative;
-  padding: 1rem 1rem 5rem;
+  padding-bottom: var(--controls-bottom);
   touch-action: pan-y pinch-zoom;
   /* The shade under the text reaches past a narrow page. */
   overflow-x: clip;
@@ -29,13 +35,23 @@
   }
 }
 
-.photo-page article {
+/* A long caption can scroll without displacing the controls or the Retry message. */
+.photo-page article:not([hidden]) {
+  grid-row: 1;
+  place-self: stretch;
+  display: grid;
+  place-items: safe center;
+  padding: 1rem;
+  overflow-x: hidden;
+}
+
+.photo-and-caption {
   width: var(--photo-width);
 }
 
 /* Keep the controls in view when the phone turns sideways. Match the Rendition sizes in PhotoArticle. */
 @media (min-width: 36rem) and (max-height: 35rem) {
-  .photo-page article:not([hidden]) {
+  .photo-and-caption {
     width: auto;
     display: grid;
     grid-template-columns: var(--sideways-width) min(45vw, 24rem);
@@ -49,7 +65,8 @@
   }
 
   .photo-page .caption::before {
-    inset: -2rem -3rem -2rem -1rem;
+    inset: 0 -3rem 0 -1rem;
+    box-shadow: 0 -2rem 0 rgb(0 0 0 / 0.5), 0 2rem 0 rgb(0 0 0 / 0.5);
   }
 
   .photo-page h1 {
@@ -84,15 +101,17 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: 0 -3rem -3rem;
+  inset: 0 -3rem;
+  box-shadow: 0 1rem 0 rgb(0 0 0 / 0.5);
   background: rgb(0 0 0 / 0.5);
   filter: blur(1rem);
 }
 
 .caption h1 {
   margin: 0 0 0.75rem;
-  font: 400 clamp(1.625rem, 4vw, 3.5rem) / 1 'Climate Crisis Variable', sans-serif;
+  font: 400 clamp(1.625rem, min(4vw, 6svh), 3.5rem) / 1 'Climate Crisis Variable', sans-serif;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 .caption p {
@@ -109,64 +128,83 @@
   clip-path: inset(50%);
 }
 
-.photo-page nav,
+.photo-controls,
 .load-error {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  z-index: 1;
+  border-radius: 1rem;
+  background: rgb(0 0 0 / 0.72);
+  border: 1px solid rgb(255 255 255 / 0.28);
+}
+
+.photo-controls {
+  grid-row: 3;
+  margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding: 3px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+/* A hairline between the two directions, outside either button's focus ring. */
+.photo-controls::before {
+  content: '';
   position: absolute;
-  bottom: 1rem;
+  justify-self: center;
+  width: 1px;
+  height: 1.125rem;
+  background: rgb(255 255 255 / 0.3);
 }
 
 .photo-page button {
-  font: inherit;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: max(46px, 2.875rem);
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: transparent;
   color: white;
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 500;
   cursor: pointer;
-  border-radius: 2rem;
-  padding: 0 1.125rem;
-  min-height: 2.75rem;
-  border: 1px solid rgb(255 255 255 / 0.55);
-  background: rgb(0 0 0 / 0.72);
 }
 
-.photo-page button span {
-  font-size: 1.25rem;
-  margin-inline: 0.125rem;
+@media (hover: hover) {
+  .photo-page button:hover {
+    background: rgb(255 255 255 / 0.15);
+  }
 }
 
-.photo-page button:hover,
-.photo-page button:focus-visible {
+.photo-page button:active {
   background: white;
   color: black;
 }
 
 .photo-page button:focus-visible {
   outline: 2px solid white;
-  outline-offset: 3px;
-  box-shadow: 0 0 0 6px black;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px black;
 }
 
 .load-error {
-  background: rgb(0 0 0 / 0.9);
-  padding: 0.5rem 0.5rem 0.5rem 1rem;
-  border-radius: 2rem;
-  position: relative;
-  bottom: auto;
+  gap: 0.75rem;
+  padding: 3px 3px 3px 1rem;
   grid-row: 2;
-  z-index: 1;
+  margin: 0 1rem 0.5rem;
 }
 
-@media (min-width: 36rem) {
+@media (min-width: 60rem) {
   .load-error {
     position: absolute;
     grid-row: auto;
-    right: 1rem;
-    bottom: 0.5rem;
-  }
-
-  .photo-page:has(.load-error) nav {
-    left: 1rem;
+    right: 0;
+    bottom: var(--controls-bottom);
+    margin-bottom: 0;
   }
 }
 
@@ -182,7 +220,9 @@
 ::view-transition {
   pointer-events: none;
   /* The captured light extends past the Photo. Fade it out before it can cover the buttons. */
-  mask-image: linear-gradient(to top, transparent 4.25rem, black 6rem);
+  mask-image: linear-gradient(to top,
+    transparent calc(var(--controls-bottom) + 3.375rem),
+    black calc(var(--controls-bottom) + 4rem));
 }
 
 ::view-transition-old(photo) {
