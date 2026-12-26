@@ -6,7 +6,7 @@
 
 **Blocked by:** 04
 
-**Status:** ready-for-agent
+**Status:** in-review
 
 - [X] Publish refuses to run while a Photo is missing a date, Venue or description, and names each gap.
 - [X] Renditions are uploaded and checked before the Catalog changes, so the Catalog never points at a missing picture.
