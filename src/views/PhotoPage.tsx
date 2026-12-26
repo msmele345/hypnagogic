@@ -1,26 +1,129 @@
-import { useState, type CSSProperties } from 'react'
-import type { Light, Night, Photo } from '../catalog/parse.ts'
-import { titleOf } from '../catalog/photos.ts'
+import { flushSync } from 'react-dom'
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import type { Catalog, Light, Photo } from '../catalog/parse.ts'
+import { photoOrder, titleOf, type PhotoWithNight } from '../catalog/photos.ts'
 import { renditionUrl } from '../catalog/rendition-url.ts'
 import { LightStage } from '../light/LightStage.tsx'
 import './PhotoPage.css'
 
-/** One Photo, sharp and complete, lighting the page around it, with its title, Venue and date. */
-export function PhotoPage({ photo, night }: { photo: Photo; night: Night }) {
-  const { avif, jpeg } = photo.renditions
-  const width = fittedWidth(photo)
-  const [showing, setShowing] = useState(false)
-  const [lit, setLit] = useState(false)
+export function PhotoPage({ catalog }: { catalog: Catalog }) {
+  const [order] = useState(() => photoOrder(catalog))
+  const [current, setCurrent] = useState(() => {
+    const id = /^\/photo\/([^/]+)\/?$/.exec(location.pathname)?.[1]
+    return (id && order.find(id)) || order.opening
+  })
+  const [changed, setChanged] = useState(false)
+  const [wanted, setWanted] = useState(current)
+  const swipe = useRef<React.Touch | undefined>(undefined)
+  const previousButton = useRef<HTMLButtonElement>(null)
+  const nextButton = useRef<HTMLButtonElement>(null)
+  const previous = order.move(current, -1)
+  const next = order.move(current, 1)
+
+  const show = useCallback((entry: PhotoWithNight) => {
+    history.replaceState(history.state, '', `/photo/${entry.photo.id}`)
+    setChanged(true)
+    setCurrent(entry)
+  }, [])
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.defaultPrevented) return
+      if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+      event.preventDefault()
+      setWanted(event.key === 'ArrowRight' ? next : previous)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [previous, next])
 
   return (
-    <main className="photo-page" style={washOf(photo.light)}>
-      <article style={{ width }}>
+    <main
+      className="photo-page"
+      style={washOf(current.photo.light)}
+      onTouchStart={({ touches }) => {
+        swipe.current = touches.length === 1 ? touches[0] : undefined
+      }}
+      onTouchCancel={() => { swipe.current = undefined }}
+      onTouchEnd={({ changedTouches }) => {
+        const start = swipe.current
+        swipe.current = undefined
+        const end = changedTouches[0]
+        if (!start || !end || start.identifier !== end.identifier) return
+        const dx = end.clientX - start.clientX
+        const dy = end.clientY - start.clientY
+        if (Math.abs(dx) >= 48 && Math.abs(dx) > 1.5 * Math.abs(dy)) {
+          setWanted(dx < 0 ? next : previous)
+        }
+      }}
+    >
+      {[...new Set([current, previous, next])].map((entry) => (
+        <PhotoArticle
+          key={entry.photo.id}
+          entry={entry}
+          current={entry === current}
+          wanted={entry === wanted}
+          onReady={show}
+          onRetry={() => (entry === next ? nextButton : previousButton).current?.focus()}
+        />
+      ))}
+      <div className="announcement" role="status" aria-atomic="true">
+        {changed && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
+      </div>
+      {previous !== current && (
+        <nav aria-label="Photos">
+          <button ref={previousButton} onClick={() => setWanted(previous)}>
+            <span aria-hidden="true">←</span> Previous
+          </button>
+          <button ref={nextButton} onClick={() => setWanted(next)}>
+            Next <span aria-hidden="true">→</span>
+          </button>
+        </nav>
+      )}
+    </main>
+  )
+}
+
+function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
+  entry: PhotoWithNight
+  current: boolean
+  wanted: boolean
+  onReady: (entry: PhotoWithNight) => void
+  onRetry: () => void
+}) {
+  const { photo, night } = entry
+  const { avif, jpeg } = photo.renditions
+  const width = fittedWidth(photo, '100vw - 2rem', 'max(100svh - 16rem, 55svh)')
+  const sideways = fittedWidth(photo, '55vw - 3.5rem', '100svh - 6rem')
+  const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    if (!wanted || current || load !== 'ready') return
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      onReady(entry)
+      return
+    }
+    // Capture the old light, Photo and title together. A later request can overtake the capture.
+    let cancelled = false
+    document.startViewTransition(() => {
+      if (!cancelled) flushSync(() => onReady(entry))
+    })
+    return () => { cancelled = true }
+  }, [wanted, current, load, entry, onReady])
+
+  return (
+    <>
+      <article
+        hidden={!current}
+        style={{ '--photo-width': width, '--sideways-width': sideways } as CSSProperties}
+      >
         <div className="photo">
-          <picture>
+          <picture key={attempt}>
             <source
               type="image/avif"
               srcSet={avif.map((rendition) => `${renditionUrl(rendition.file)} ${rendition.width}w`).join(', ')}
-              sizes={width}
+              sizes={`(min-width: 36rem) and (max-height: 35rem) ${sideways}, ${width}`}
             />
             <img
               src={renditionUrl(jpeg.file)}
@@ -29,40 +132,62 @@ export function PhotoPage({ photo, night }: { photo: Photo; night: Night }) {
               height={photo.height}
               // Renditions round to whole pixels, so without this the page moves a hair when one loads.
               style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
-              fetchPriority="high"
-              onLoad={() => setShowing(true)}
+              fetchPriority={current ? 'high' : 'low'}
+              onLoad={() => setLoad('ready')}
+              onError={() => setLoad('failed')}
             />
           </picture>
           {/* The Photo comes first. Until the light has drawn, and if it never can, the wash shows. */}
-          {showing && (
-            <div className="light" style={{ opacity: lit ? 1 : 0 }}>
-              <LightStage
-                photo={photo}
-                view="liquid"
-                asleep={false}
-                quality="full"
-                onFirstFrame={() => setLit(true)}
-                onLostGpu={() => setLit(false)}
-              />
-            </div>
-          )}
+          {current && load === 'ready' && <PhotoLight photo={photo} />}
         </div>
-        <div className="caption">
-          <h1>{titleOf(photo, night)}</h1>
-          <p>
-            {night.venue}, {night.city}
-          </p>
-          <p>
-            <time dateTime={night.date}>{longDate(night.date)}</time>
-            {photo.takenAt && (
-              <>
-                , <time dateTime={photo.takenAt.slice(11, 16)}>{clockTime(photo.takenAt)}</time>
-              </>
-            )}
-          </p>
-        </div>
+        {current && (
+          <div className="caption">
+            <h1>{titleOf(photo, night)}</h1>
+            <p>
+              {night.venue}, {night.city}
+            </p>
+            <p>
+              <time dateTime={night.date}>{longDate(night.date)}</time>
+              {photo.takenAt && (
+                <>
+                  , <time dateTime={photo.takenAt.slice(11, 16)}>{clockTime(photo.takenAt)}</time>
+                </>
+              )}
+            </p>
+          </div>
+        )}
       </article>
-    </main>
+      {wanted && load === 'failed' && (
+        <div className="load-error" role="alert">
+          Couldn’t load this Photo.
+          <button
+            onClick={() => {
+              onRetry()
+              setLoad('loading')
+              setAttempt(attempt + 1)
+            }}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function PhotoLight({ photo }: { photo: Photo }) {
+  const [lit, setLit] = useState(false)
+  return (
+    <div className="light" style={{ opacity: lit ? 1 : 0 }}>
+      <LightStage
+        photo={photo}
+        view="liquid"
+        asleep={false}
+        quality="full"
+        onFirstFrame={() => setLit(true)}
+        onLostGpu={() => setLit(false)}
+      />
+    </div>
   )
 }
 
@@ -70,9 +195,8 @@ export function PhotoPage({ photo, night }: { photo: Photo; night: Night }) {
  * The widest the whole Photo can be shown with its title in view, never past its own pixels. The
  * browser also uses this to choose a Rendition, so the page and the choice can't disagree.
  */
-function fittedWidth({ width, height }: Photo): string {
-  const tallest = 'max(100svh - 14rem, 55svh)'
-  return `min(100vw - 2rem, ${tallest} * ${(width / height).toFixed(4)}, ${width}px)`
+function fittedWidth({ width, height }: Photo, widest: string, tallest: string): string {
+  return `min(${widest}, (${tallest}) * ${(width / height).toFixed(4)}, ${width}px)`
 }
 
 /** The Photo's three main colors, for the style sheet to paint the wash with. */
