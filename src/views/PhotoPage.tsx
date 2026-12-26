@@ -104,7 +104,8 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
   const { avif, jpeg } = photo.renditions
   const width = fittedWidth(photo, '100vw - 2rem', 'max(100svh - 16rem, 55svh)')
   // The sizes attribute can't use env(). Reserve the home bar in the layout only.
-  const sideways = (homeBar: string) => fittedWidth(photo, '55vw - 3.5rem', `100svh - 6.5rem - ${homeBar}`)
+  const sidewaysPhotoWidth = (homeBar: string) =>
+    fittedWidth(photo, '55vw - 3.5rem', `100svh - 6.5rem - ${homeBar}`)
   const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
 
@@ -126,7 +127,7 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
     <>
       <article
         hidden={!current}
-        style={{ '--photo-width': width, '--sideways-width': sideways('env(safe-area-inset-bottom)') } as CSSProperties}
+        style={{ '--photo-width': width, '--sideways-width': sidewaysPhotoWidth('env(safe-area-inset-bottom)') } as CSSProperties}
       >
         <div className="photo-and-caption">
           <div className="photo">
@@ -134,7 +135,7 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
               <source
                 type="image/avif"
                 srcSet={avif.map((rendition) => `${renditionUrl(rendition.file)} ${rendition.width}w`).join(', ')}
-                sizes={`(min-width: 36rem) and (max-height: 35rem) ${sideways('0px')}, ${width}`}
+                sizes={`(min-width: 36rem) and (max-height: 35rem) ${sidewaysPhotoWidth('0px')}, ${width}`}
               />
               <img
                 src={renditionUrl(jpeg.file)}
