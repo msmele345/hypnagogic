@@ -5,7 +5,26 @@ export function titleOf(photo: Pick<Photo, 'artist'>, night: Pick<Night, 'artist
   return photo.artist ?? night.artist ?? night.event ?? night.venue
 }
 
-export type PhotoWithNight = { photo: Photo; night: Night }
+export type PhotoWithNight = {
+  photo: Photo
+  night: Night
+  lightFrom: Photo
+}
+
+const colorfulness = ({ light: { colors } }: Photo) =>
+  colors.reduce((sum, color) => sum + Math.max(...color) - Math.min(...color), 0)
+
+function lenderFor(photo: Photo, catalog: Catalog): Photo {
+  if (!photo.light.grey) return photo
+  const chosen = catalog.photos.find((other) => other.id === photo.light.borrowFrom)
+  if (chosen) return chosen
+  const dates = new Map(catalog.nights.map(({ id, date }) => [id, Date.parse(date)]))
+  const apart = (other: Photo) => Math.abs(dates.get(other.nightId)! - dates.get(photo.nightId)!)
+  const elsewhere = (other: Photo) => Number(other.nightId !== photo.nightId)
+  return catalog.photos
+    .filter((other) => !other.light.grey)
+    .sort((a, b) => elsewhere(a) - elsewhere(b) || apart(a) - apart(b) || colorfulness(b) - colorfulness(a))[0] ?? photo
+}
 
 /** Each Night starts at its Cover. Unknown times follow known times, with ties in Catalog order. */
 export function photoOrder(catalog: Catalog) {
@@ -19,7 +38,7 @@ export function photoOrder(catalog: Catalog) {
         if (!a.takenAt) return b.takenAt ? 1 : 0
         return b.takenAt ? a.takenAt.localeCompare(b.takenAt) : -1
       })
-      .map((photo) => ({ photo, night })))
+      .map((photo) => ({ photo, night, lightFrom: lenderFor(photo, catalog) })))
 
   return {
     opening: entries[0]!,

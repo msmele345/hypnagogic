@@ -78,10 +78,13 @@ const catalog = z
         report(['nights', index, 'coverId'], `"${coverId}" is not a Photo of this Night`)
       }
     })
-    value.photos.forEach(({ nightId, light: { borrowFrom } }, index) => {
+    value.photos.forEach(({ nightId, light: { grey, borrowFrom } }, index) => {
       if (!nightIds.has(nightId)) report(['photos', index, 'nightId'], `No Night has the id "${nightId}"`)
       if (borrowFrom && !photos.has(borrowFrom)) {
         report(['photos', index, 'light', 'borrowFrom'], `No Photo has the id "${borrowFrom}"`)
+      }
+      if (grey && borrowFrom && photos.get(borrowFrom)?.light.grey) {
+        report(['photos', index, 'light', 'borrowFrom'], `"${borrowFrom}" is a Grey photo, with no color to lend`)
       }
     })
   })
