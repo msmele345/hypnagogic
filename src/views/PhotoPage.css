@@ -10,6 +10,8 @@
   display: grid;
   place-items: center;
   position: relative;
+  /* Keeps the light, which sits below the rest of the page, above the wash. */
+  isolation: isolate;
   padding-bottom: var(--controls-bottom);
   touch-action: pan-y pinch-zoom;
   /* The shade under the text reaches past a narrow page. */
@@ -74,18 +76,21 @@
   }
 }
 
-.photo {
-  position: relative;
-}
-
 .photo img {
   display: block;
   width: 100%;
   height: auto;
 }
 
+/* Behind the Photo and its title, and above the wash. */
 .light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   transition: opacity 1.2s;
+  /* A layer of its own even when empty, so the browser draws the Photo the same with or without light. */
+  will-change: opacity;
 }
 
 .photo-page[data-still] .light {
@@ -259,7 +264,7 @@
 
 ::view-transition {
   pointer-events: none;
-  /* The captured light extends past the Photo. Fade it out before it can cover the buttons. */
+  /* The blur of a melting Photo and title can reach the buttons. Fade it out before it can cover them. */
   mask-image: linear-gradient(to top,
     transparent calc(var(--controls-bottom) + 3.375rem),
     black calc(var(--controls-bottom) + 4rem));

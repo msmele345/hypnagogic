@@ -68,6 +68,7 @@ export const INK = `${COMMON}
 uniform sampler2D uInk;
 uniform vec2 uPointer;
 uniform vec2 uPull;      // how fast the pointer is moving
+uniform float uFresh;    // 1 just after a change of Photo, falling to 0
 
 void main() {
   vec2 p = place();
@@ -84,9 +85,9 @@ void main() {
   flow += (uPull + vec2(-away.y, away.x) * length(uPull)) * .9 * exp(-dot(away, away) * 26.);
 
   vec2 from = p - flow * uStep;
-  vec3 ink = mix(settled, texture(uInk, vec2(from.x / uAspect, 1. - from.y)).rgb, exp(-uStep * .13));
+  vec3 ink = mix(settled, texture(uInk, vec2(from.x / uAspect, 1. - from.y)).rgb, exp(-uStep * (.13 + 1.2 * uFresh)));
   float pouring = smoothstep(.012, -.012, d);
-  ink = mix(ink, saturate(onBox(uLight, p, 0.), 1.55) * 1.25, pouring * (1. - exp(-uStep * 5.)));
+  ink = mix(ink, saturate(onBox(uLight, p, 0.), 1.55) * 1.25, pouring * (1. - exp(-uStep * mix(5., 1., uFresh))));
   result = vec4(min(ink, 3.), 1);
 }`
 
@@ -118,27 +119,25 @@ void main() {
   result = vec4(uFirst ? glow : mix(before, glow, min(1., FASTEST * uStep / max(most, 1e-5))), 1);
 }`
 
-/** Puts the light on the page. The Photo itself is left clear, so the real picture shows through. */
+/** Puts the light on the page, behind the Photo. */
 export const PAGE = `${COMMON}
 uniform sampler2D uGlow;
-uniform float uPixel;    // the size of one pixel
+uniform float uEdge;     // how strongly the Photo's edge is drawn
 
 void main() {
   vec2 p = place();
   float d = outside(p);
-  if (d < -2. * uPixel) { result = vec4(0); return; }
-
   vec3 color = toScreen(texture(uGlow, uv).rgb);
   const float REACH = .035;
-  if (d < REACH) {
+  if (abs(d) < REACH) {
     // The Photo's edge is drawn out into the ink instead of ending in a line.
     float torn = d / REACH / (.35 + .65 * clouds(p * 9. + uTime * .12));
     vec2 nearest = clamp(p + swirl(p * 4. + uTime * .06) * max(d, 0.) * .5, uBox.xy, uBox.xy + uBox.zw);
     vec3 edge = onBox(uPhoto, nearest, clamp(torn, 0., 1.) * 3.);
-    color = mix(edge, color, smoothstep(0., 1., torn));
+    // Well inside the Photo only the glow is drawn. It shows while the Photo melts.
+    float inward = smoothstep(-REACH, -REACH * .5, d);
+    color = mix(color, edge, uEdge * inward * (1. - smoothstep(0., 1., torn)));
   }
   color += (hash(gl_FragCoord.xy) - .5) / 255.;
-  // The Photo can end partway through a pixel, where the wash would show as a faint line. Lap over it.
-  float cover = smoothstep(-2. * uPixel, -uPixel, d);
-  result = vec4(max(color, 0.) * cover, cover);
+  result = vec4(max(color, 0.), 1);
 }`

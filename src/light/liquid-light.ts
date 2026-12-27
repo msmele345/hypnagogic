@@ -5,26 +5,34 @@ import { GLOW, INK, PAGE, VERTEX } from './shaders.ts'
 
 /** Rows of ink. It is soft, so it doesn't need the screen's own resolution. */
 const INK_ROWS = 480
-/** The Photo isn't drawn here, so there is nothing sharp enough to need more than this. */
+/** The Photo covers what is sharp here, so nothing needs more than this. */
 const MOST_PIXELS_PER_POINT = 1.5
 /** Longer gaps between frames, such as a hidden tab, count as this many seconds, so nothing jumps. */
 const LONGEST_STEP = 0.05
 /** How fast a pointer can pull the ink, in page heights a second. */
 const FASTEST_PULL = 1.5
+/** Seconds for the ink to take up most of a new Photo's color. */
+const EASE_TO_NEW_COLOR = 1.2
+/** Seconds for the edge of one Photo to fade out, and for the next one's to fade in. */
+const EDGE_OUT = 0.4
+const EDGE_IN = 0.8
 
 type Point = [x: number, y: number]
 
+type Shown = { photo: Photo; lightFrom: Photo; box: HTMLElement }
+export type LiquidLight = { show(next: Shown): void; stop(): void }
+
 /**
- * Pours `lightFrom`'s colors over the page from the edges of `photoBox`, the element `photo` fills.
- * Does nothing if the browser can't draw it. Returns a function that stops and frees everything.
+ * Draws Liquid light in `host`. `show` pours `lightFrom`'s colors from the edges of `box`, the element
+ * `photo` fills, and carries on from what was shown before. Does nothing if the browser can't draw it.
  */
 export function startLiquidLight(
-  photoBox: HTMLElement,
-  { photo, lightFrom, onFirstFrame, onLostGpu }: Pick<LightStageProps, 'photo' | 'lightFrom' | 'onFirstFrame' | 'onLostGpu'>,
-): () => void {
+  host: HTMLElement,
+  { onFirstFrame, onLostGpu }: Pick<LightStageProps, 'onFirstFrame' | 'onLostGpu'>,
+): LiquidLight {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' })
-  if (!gl) return () => {}
+  if (!gl) return { show: () => {}, stop: () => {} }
 
   const stopping = new AbortController()
   const { signal } = stopping
@@ -34,30 +42,37 @@ export function startLiquidLight(
     // Frees every texture and program at once.
     gl.getExtension('WEBGL_lose_context')?.loseContext()
   }
-  canvas.addEventListener(
-    'webglcontextlost',
-    () => {
-      stop()
-      onLostGpu()
-    },
-    { signal },
-  )
-  photoBox.append(canvas)
+  const lose = () => {
+    stop()
+    onLostGpu()
+  }
+  canvas.addEventListener('webglcontextlost', lose, { signal })
+  host.append(canvas)
 
-  const shown = loadPhoto(photo)
-  Promise.all([shown, lightFrom === photo ? shown : loadPhoto(lightFrom)])
-    .then(([picture, lender]) => {
-      if (signal.aborted) return
-      const draw = prepare(gl, canvas, photoBox, picture, lender)
-      const pointer = followPointer(signal)
-      whileVisible(signal, onFirstFrame, (step) => draw(step, pointer(step)))
-    })
-    .catch((error: unknown) => {
-      if (signal.aborted) return
-      stop()
-      console.warn('The light could not start, so the page stays on the wash.', error)
-    })
-  return stop
+  let stage: ReturnType<typeof prepare> | undefined
+  let latest: Shown | undefined
+  const show = (next: Shown) => {
+    latest = next
+    // Only the newest request counts. A slower, earlier one is dropped.
+    const overtaken = () => signal.aborted || next !== latest
+    const picture = loadPhoto(next.photo)
+    Promise.all([picture, next.lightFrom === next.photo ? picture : loadPhoto(next.lightFrom)])
+      .then(([photo, lender]) => {
+        if (overtaken()) return
+        if (!stage) {
+          const started = (stage = prepare(gl, canvas))
+          const pointer = followPointer(signal)
+          whileVisible(signal, onFirstFrame, (step) => started.draw(step, pointer(step)))
+        }
+        stage.show(next.box, photo, lender)
+      })
+      .catch((error: unknown) => {
+        if (overtaken()) return
+        console.warn('The light could not be drawn, so the page stays on the wash.', error)
+        lose()
+      })
+  }
+  return { show, stop }
 }
 
 /** The smallest Rendition is plenty for light. */
@@ -132,14 +147,26 @@ function followPointer(signal: AbortSignal): (step: number) => Pointer {
   }
 }
 
-/** Sets up the GPU, and returns a function that draws one frame. Throws if this GPU can't. */
-function prepare(
-  gl: WebGL2RenderingContext,
-  canvas: HTMLCanvasElement,
-  photoBox: HTMLElement,
-  picture: HTMLImageElement,
-  lender: HTMLImageElement,
-) {
+/** A loaded Photo, ready to draw. */
+type Scene = {
+  photo: WebGLTexture
+  /** The same texture as `photo`, unless a Grey photo borrows its light. */
+  light: WebGLTexture
+  /** The element the Photo fills. */
+  box: HTMLElement
+  /** Where `box` was last seen: left, top, width and height in page heights. */
+  at: [number, number, number, number]
+}
+
+/** Measures the Photo's box. A box that has been hidden or removed stays where it was. */
+function measure(scene: Scene, page: DOMRect) {
+  const { x, y, width, height } = scene.box.getBoundingClientRect()
+  if (!width || !height) return
+  scene.at = [(x - page.x) / page.height, (y - page.y) / page.height, width / page.height, height / page.height]
+}
+
+/** Sets up the GPU. Throws if this GPU can't. `show` must be called before `draw`. */
+function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   // Either one lets the ink hold values finer and brighter than a screen's. Phones often have only the second.
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
     throw new Error('This GPU has no float buffers')
@@ -152,13 +179,46 @@ function prepare(
 
   const programs = { ink: program(gl, INK), glow: program(gl, GLOW), page: program(gl, PAGE) }
   gl.bindVertexArray(gl.createVertexArray())
-  const photo = photoTexture(gl, picture)
-  const light = lender === picture ? photo : photoTexture(gl, lender)
   let ink: Pair | undefined
   let glow: Pair | undefined
   let time = 0
 
-  return (step: number, { at, pull }: Pointer) => {
+  let newest: Scene
+  /** The one Photo whose edge is drawn, and how strongly. It trails `newest` while the edges change over. */
+  let edge: { scene: Scene; strength: number }
+  /** 1 just after a change of Photo, falling to 0 while the ink takes up the new color. */
+  let fresh = 0
+
+  const discard = ({ photo, light }: Scene) => {
+    gl.deleteTexture(photo)
+    if (light !== photo) gl.deleteTexture(light)
+  }
+
+  const show = (box: HTMLElement, picture: HTMLImageElement, lender: HTMLImageElement) => {
+    const photo = photoTexture(gl, picture)
+    const scene: Scene = { photo, light: lender === picture ? photo : photoTexture(gl, lender), box, at: [0, 0, 0, 0] }
+    measure(scene, canvas.getBoundingClientRect())
+    if (edge) {
+      if (newest !== edge.scene) discard(newest)
+      fresh = 1
+    } else {
+      edge = { scene, strength: 1 }
+    }
+    newest = scene
+  }
+
+  const fadeEdge = (step: number) => {
+    if (edge.scene === newest) {
+      edge.strength = Math.min(1, edge.strength + step / EDGE_IN)
+      return
+    }
+    edge.strength -= step / EDGE_OUT
+    if (edge.strength > 0) return
+    discard(edge.scene)
+    edge = { scene: newest, strength: 0 }
+  }
+
+  const draw = (step: number, { at, pull }: Pointer) => {
     const density = Math.min(devicePixelRatio, MOST_PIXELS_PER_POINT)
     const width = Math.max(1, Math.round(canvas.clientWidth * density))
     const height = Math.max(1, Math.round(canvas.clientHeight * density))
@@ -171,22 +231,19 @@ function prepare(
     ink = sized(gl, ink, columns, INK_ROWS)
     glow = sized(gl, glow, columns, INK_ROWS)
     time += step
+    fresh *= Math.exp(-step / EASE_TO_NEW_COLOR)
+    fadeEdge(step)
 
     const page = canvas.getBoundingClientRect()
-    const box = photoBox.getBoundingClientRect()
-    const use = (name: keyof typeof programs, target: Target | null) => {
+    measure(newest, page)
+    if (edge.scene !== newest) measure(edge.scene, page)
+    const use = (name: keyof typeof programs, scene: Scene, target: Target | null) => {
       const { handle, uniform } = programs[name]
       gl.useProgram(handle)
       gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null)
       gl.viewport(0, 0, target?.width ?? width, target?.height ?? height)
       gl.uniform1f(uniform('uAspect'), width / height)
-      gl.uniform4f(
-        uniform('uBox'),
-        (box.x - page.x) / page.height,
-        (box.y - page.y) / page.height,
-        box.width / page.height,
-        box.height / page.height,
-      )
+      gl.uniform4f(uniform('uBox'), ...scene.at)
       gl.uniform1f(uniform('uTime'), time)
       gl.uniform1f(uniform('uStep'), step)
       gl.uniform1i(uniform('uFirst'), first ? 1 : 0)
@@ -195,30 +252,33 @@ function prepare(
         gl.bindTexture(gl.TEXTURE_2D, value)
         gl.uniform1i(uniform(name), unit)
       }
-      texture('uPhoto', 0, photo)
+      texture('uPhoto', 0, scene.photo)
       return { uniform, texture }
     }
     const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
 
-    const inkPass = use('ink', ink.next)
+    const inkPass = use('ink', newest, ink.next)
     inkPass.texture('uInk', 1, ink.current.texture)
-    inkPass.texture('uLight', 3, light)
+    inkPass.texture('uLight', 3, newest.light)
+    gl.uniform1f(inkPass.uniform('uFresh'), fresh)
     gl.uniform2f(inkPass.uniform('uPointer'), ...at)
     gl.uniform2f(inkPass.uniform('uPull'), ...pull)
     fill()
     ink = swap(ink)
 
-    const glowPass = use('glow', glow.next)
+    const glowPass = use('glow', newest, glow.next)
     glowPass.texture('uInk', 1, ink.current.texture)
     glowPass.texture('uGlow', 2, glow.current.texture)
     fill()
     glow = swap(glow)
 
-    const pagePass = use('page', null)
+    const pagePass = use('page', edge.scene, null)
     pagePass.texture('uGlow', 2, glow.current.texture)
-    gl.uniform1f(pagePass.uniform('uPixel'), 1 / height)
+    gl.uniform1f(pagePass.uniform('uEdge'), edge.strength)
     fill()
   }
+
+  return { show, draw }
 }
 
 function program(gl: WebGL2RenderingContext, fragment: string) {

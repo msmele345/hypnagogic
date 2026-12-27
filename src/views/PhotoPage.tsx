@@ -1,5 +1,5 @@
 import { flushSync } from 'react-dom'
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
 import type { Catalog, Light, Photo } from '../catalog/parse.ts'
 import { photoOrder, titleOf, type PhotoWithNight } from '../catalog/photos.ts'
 import { renditionUrl } from '../catalog/rendition-url.ts'
@@ -15,6 +15,10 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
   const [changed, setChanged] = useState(false)
   const [wanted, setWanted] = useState(current)
   const [still, toggleStill] = useStill()
+  // The Photo comes first. The light starts once one is showing, and stays from then on.
+  const [lighting, setLighting] = useState(false)
+  const startLighting = useCallback(() => setLighting(true), [])
+  const photoBox = useRef<HTMLDivElement>(null)
   const swipe = useRef<React.Touch | undefined>(undefined)
   const activeTransition = useRef<ViewTransition | null>(null)
   const previousButton = useRef<HTMLButtonElement>(null)
@@ -77,6 +81,8 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
         }
       }}
     >
+      {/* Outside the articles, so a melt doesn't capture it and it carries on underneath. */}
+      {lighting && <PageLight photo={current.photo} lightFrom={current.lightFrom} photoBox={photoBox} still={still} />}
       {[...new Set([current, previous, next])].map((entry) => (
         <PhotoArticle
           key={entry.photo.id}
@@ -84,6 +90,8 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
           current={entry === current}
           wanted={entry === wanted}
           still={still}
+          photoBox={photoBox}
+          onShowing={startLighting}
           onReady={show}
           onTransition={trackTransition}
           onRetry={() => (entry === next ? nextButton : previousButton).current?.focus()}
@@ -138,16 +146,18 @@ function StillSymbol({ active }: { active: boolean }) {
   return <ControlSymbol path={active ? 'M5 13l4 4L19 7' : 'M9 5v14M15 5v14'} />
 }
 
-function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, onRetry }: {
+function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onReady, onTransition, onRetry }: {
   entry: PhotoWithNight
   current: boolean
   wanted: boolean
   still: boolean
+  photoBox: RefObject<HTMLDivElement | null>
+  onShowing: () => void
   onReady: (entry: PhotoWithNight) => void
   onTransition: (transition: ViewTransition) => void
   onRetry: () => void
 }) {
-  const { photo, night, lightFrom } = entry
+  const { photo, night } = entry
   const { avif, jpeg } = photo.renditions
   const width = fittedWidth(photo, '100vw - 2rem', 'max(100svh - 16rem, 55svh)')
   // The sizes attribute can't use env(). Reserve the home bar in the layout only.
@@ -157,12 +167,16 @@ function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, on
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (current && load === 'ready') onShowing()
+  }, [current, load, onShowing])
+
+  useEffect(() => {
     if (!wanted || current || load !== 'ready') return
     if (still || !document.startViewTransition) {
       onReady(entry)
       return
     }
-    // Capture the old light, Photo and title together. A later request can overtake the capture.
+    // Capture the old Photo and title together. A later request can overtake the capture.
     let cancelled = false
     const transition = document.startViewTransition(() => {
       if (!cancelled) flushSync(() => onReady(entry))
@@ -178,7 +192,7 @@ function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, on
         style={{ '--photo-width': width, '--sideways-width': sidewaysPhotoWidth('env(safe-area-inset-bottom)') } as CSSProperties}
       >
         <div className="photo-and-caption">
-          <div className="photo">
+          <div className="photo" ref={current ? photoBox : undefined}>
             <picture key={attempt}>
               <source
                 type="image/avif"
@@ -197,8 +211,6 @@ function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, on
                 onError={() => setLoad('failed')}
               />
             </picture>
-            {/* The Photo comes first. Until the light has drawn, and if it never can, the wash shows. */}
-            {current && load === 'ready' && <PhotoLight photo={photo} lightFrom={lightFrom} still={still} />}
           </div>
           {current && (
             <div className="caption">
@@ -236,7 +248,13 @@ function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, on
   )
 }
 
-function PhotoLight({ photo, lightFrom, still }: { photo: Photo; lightFrom: Photo; still: boolean }) {
+/** Until the light has drawn, and if it never can, the wash shows. */
+function PageLight({ photo, lightFrom, photoBox, still }: {
+  photo: Photo
+  lightFrom: Photo
+  photoBox: RefObject<HTMLElement | null>
+  still: boolean
+}) {
   const [lit, setLit] = useState(false)
   if (still && lit) setLit(false)
   return (
@@ -244,6 +262,7 @@ function PhotoLight({ photo, lightFrom, still }: { photo: Photo; lightFrom: Phot
       <LightStage
         photo={photo}
         lightFrom={lightFrom}
+        photoBox={photoBox}
         view="liquid"
         asleep={false}
         quality={still ? 'still' : 'full'}
