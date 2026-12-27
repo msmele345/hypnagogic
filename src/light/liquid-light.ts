@@ -1,10 +1,12 @@
 import type { Photo } from '../catalog/parse.ts'
 import { renditionUrl } from '../catalog/rendition-url.ts'
 import type { LightStageProps } from './LightStage.tsx'
-import { GLOW, INK, PAGE, VERTEX } from './shaders.ts'
+import { CURRENT, GLOW, INK, LAMP_COLUMNS, LAMP_ROWS, LAMPS, PAGE, VERTEX } from './shaders.ts'
 
 /** Rows of ink. It is soft, so it doesn't need the screen's own resolution. */
 const INK_ROWS = 480
+/** The currents have no fine detail at all. */
+const CURRENT_ROWS = 96
 /** The Photo covers what is sharp here, so nothing needs more than this. */
 const MOST_PIXELS_PER_POINT = 1.5
 /** Longer gaps between frames, such as a hidden tab, count as this many seconds, so nothing jumps. */
@@ -152,6 +154,8 @@ type Scene = {
   photo: WebGLTexture
   /** The same texture as `photo`, unless a Grey photo borrows its light. */
   light: WebGLTexture
+  /** How much light each part of `light` gives, which is where the currents start. */
+  lamps: Target
   /** The element the Photo fills. */
   box: HTMLElement
   /** Where `box` was last seen: left, top, width and height in page heights. */
@@ -177,8 +181,15 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     gl.unpackColorSpace = 'display-p3'
   }
 
-  const programs = { ink: program(gl, INK), glow: program(gl, GLOW), page: program(gl, PAGE) }
+  const programs = {
+    lamps: program(gl, LAMPS),
+    current: program(gl, CURRENT),
+    ink: program(gl, INK),
+    glow: program(gl, GLOW),
+    page: program(gl, PAGE),
+  }
   gl.bindVertexArray(gl.createVertexArray())
+  let current: Pair | undefined
   let ink: Pair | undefined
   let glow: Pair | undefined
   let time = 0
@@ -189,14 +200,30 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   /** 1 just after a change of Photo, falling to 0 while the ink takes up the new color. */
   let fresh = 0
 
-  const discard = ({ photo, light }: Scene) => {
+  const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+  const lampsOf = (light: WebGLTexture): Target => {
+    const lamps = target(gl, LAMP_COLUMNS, LAMP_ROWS)
+    gl.useProgram(programs.lamps.handle)
+    gl.viewport(0, 0, LAMP_COLUMNS, LAMP_ROWS)
+    gl.activeTexture(gl.TEXTURE0)
+    gl.bindTexture(gl.TEXTURE_2D, light)
+    gl.uniform1i(programs.lamps.uniform('uLight'), 0)
+    fill()
+    return lamps
+  }
+
+  const discard = ({ photo, light, lamps }: Scene) => {
+    gl.deleteTexture(lamps.texture)
+    gl.deleteFramebuffer(lamps.framebuffer)
     gl.deleteTexture(photo)
     if (light !== photo) gl.deleteTexture(light)
   }
 
   const show = (box: HTMLElement, picture: HTMLImageElement, lender: HTMLImageElement) => {
     const photo = photoTexture(gl, picture)
-    const scene: Scene = { photo, light: lender === picture ? photo : photoTexture(gl, lender), box, at: [0, 0, 0, 0] }
+    const light = lender === picture ? photo : photoTexture(gl, lender)
+    const scene: Scene = { photo, light, lamps: lampsOf(light), box, at: [0, 0, 0, 0] }
     measure(scene, canvas.getBoundingClientRect())
     if (edge) {
       if (newest !== edge.scene) discard(newest)
@@ -227,9 +254,10 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
       canvas.height = height
     }
     const first = !ink
-    const columns = Math.max(1, Math.round((INK_ROWS * width) / height))
-    ink = sized(gl, ink, columns, INK_ROWS)
-    glow = sized(gl, glow, columns, INK_ROWS)
+    const columns = (rows: number) => Math.max(1, Math.round((rows * width) / height))
+    current = sized(gl, current, columns(CURRENT_ROWS), CURRENT_ROWS)
+    ink = sized(gl, ink, columns(INK_ROWS), INK_ROWS)
+    glow = sized(gl, glow, columns(INK_ROWS), INK_ROWS)
     time += step
     fresh *= Math.exp(-step / EASE_TO_NEW_COLOR)
     fadeEdge(step)
@@ -255,14 +283,20 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
       texture('uPhoto', 0, scene.photo)
       return { uniform, texture }
     }
-    const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+    const currentPass = use('current', newest, current.next)
+    currentPass.texture('uCurrent', 1, current.current.texture)
+    currentPass.texture('uLamps', 2, newest.lamps.texture)
+    gl.uniform2f(currentPass.uniform('uPointer'), ...at)
+    gl.uniform2f(currentPass.uniform('uPull'), ...pull)
+    fill()
+    current = swap(current)
 
     const inkPass = use('ink', newest, ink.next)
     inkPass.texture('uInk', 1, ink.current.texture)
     inkPass.texture('uLight', 3, newest.light)
+    inkPass.texture('uCurrent', 2, current.current.texture)
     gl.uniform1f(inkPass.uniform('uFresh'), fresh)
-    gl.uniform2f(inkPass.uniform('uPointer'), ...at)
-    gl.uniform2f(inkPass.uniform('uPull'), ...pull)
     fill()
     ink = swap(ink)
 

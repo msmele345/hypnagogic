@@ -134,10 +134,13 @@ async function replaceRenditions(page: Page, files: string, ...colors: Rgb[]) {
     )
     .png()
     .toBuffer()
-  await page.route(`https://reactblob1.blob.core.windows.net/photos/${files}`, (route) =>
+  await servePicture(page, files, body)
+}
+
+const servePicture = (page: Page, files: string, body: Buffer) =>
+  page.route(`https://reactblob1.blob.core.windows.net/photos/${files}`, (route) =>
     route.fulfill({ body, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
-}
 
 const withoutWebGL2 = (page: Page) =>
   page.addInitScript(() => {
@@ -488,6 +491,65 @@ for (const by of ['a mouse', 'a finger'] as const) {
     await context.close()
   })
 }
+
+test('a lamp deep inside a dark Photo lights its own side of the page', async ({ page }) => {
+  const lamp = await sharp({ create: { width: 160, height: 160, channels: 3, background: { r: 255, g: 160, b: 60 } } }).png().toBuffer()
+  const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 0, g: 0, b: 0 } } })
+    .composite([{ input: lamp, left: 120, top: 120 }])
+    .png()
+    .toBuffer()
+  await servePicture(page, '**', photo)
+  await openLit(page)
+  await play(page, 6000)
+  const { width, height, ...strip } = await above(page)
+  const red = async (x: number) => {
+    const colors = await lightIn(page, { ...strip, x, width: Math.floor(width / 4), height })
+    return colors.reduce((sum, { r }) => sum + r, 0) / colors.length
+  }
+  const [near, far] = [await red(Math.floor(width / 8)), await red(Math.floor((width * 3) / 4))]
+  expect(near).toBeGreaterThan(25)
+  expect(near).toBeGreaterThan(1.5 * far)
+})
+
+test('a stir travels on after the pointer stops, then settles', async ({ page, browser }, { project }) => {
+  test.slow()
+  const context = await browser.newContext(project.use)
+  const untouched = await context.newPage()
+  const [dark, bright] = [{ r: 0, g: 0, b: 60 }, { r: 255, g: 60, b: 60 }]
+  for (const target of [page, untouched]) {
+    // Wide enough to see where the stir goes, on a phone too.
+    await target.setViewportSize({ width: 1280, height: 720 })
+    await replacePhoto(target, dark, bright, dark, bright, dark, bright, dark, bright)
+    await openLit(target)
+  }
+  const strip = await above(page)
+  const both = (milliseconds: number) => Promise.all([play(page, milliseconds), play(untouched, milliseconds)])
+  /** How much the stir has changed the strip, and where the middle of that change is, from 0 to 1 across. */
+  const stir = async () => {
+    const [a, b] = await Promise.all([lightIn(page, strip), lightIn(untouched, strip)])
+    let [all, across] = [0, 0]
+    a.forEach(({ r, g, b: blue }, i) => {
+      const change = Math.abs(r - b[i]!.r) + Math.abs(g - b[i]!.g) + Math.abs(blue - b[i]!.b)
+      all += change
+      across += change * (i % strip.width)
+    })
+    return { change: all / a.length, middle: across / all / strip.width }
+  }
+  for (let i = 0; i <= 8; i++) {
+    await page.mouse.move(strip.width * (0.1 + (0.35 * i) / 8), strip.height / 2)
+    await both(FRAME)
+  }
+  await both(400)
+  const stopped = await stir()
+  await both(1200)
+  const later = await stir()
+  await both(3500)
+  const settled = await stir()
+  expect(stopped.change).toBeGreaterThan(5)
+  expect(later.middle).toBeGreaterThan(stopped.middle + 0.02)
+  expect(settled.change).toBeLessThan(stopped.change / 4)
+  await context.close()
+})
 
 test('the flash counter counts flashes', () => {
   const strobe = (perSecond: number, depth: number): Reading[] =>
