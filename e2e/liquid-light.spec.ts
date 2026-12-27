@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import catalog from '../src/catalog/catalog.json' with { type: 'json' }
 import { mostFlashesInOneSecond, type Reading } from './flashes.ts'
-import { loaded } from './page.ts'
+import { loaded, melting } from './page.ts'
 
 type Box = { x: number; y: number; width: number; height: number }
 type Rgb = { r: number; g: number; b: number }
@@ -19,6 +19,11 @@ async function openLit(page: Page, path = '/') {
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
   await page.goto(path)
+  await untilLit(page)
+}
+
+/** Draws frames until the light is fully on the page. */
+async function untilLit(page: Page) {
   const light = page.locator('.light')
   await expect
     .poll(async () => {
@@ -109,6 +114,12 @@ const colorsIn = (data: Buffer): Rgb[] =>
 
 /** Replaces every Rendition with a picture made of these colors, side by side. */
 const replacePhoto = (page: Page, ...colors: Rgb[]) => replaceRenditions(page, '**', ...colors)
+
+/** Matches every Rendition of one Photo. */
+function filesOf(id: string) {
+  const { renditions } = catalog.photos.find((photo) => photo.id === id)!
+  return `${renditions.jpeg.file.split('-')[0]}-*`
+}
 
 /** The latest replacement of a file wins. */
 async function replaceRenditions(page: Page, files: string, ...colors: Rgb[]) {
@@ -236,7 +247,7 @@ test('in Display P3, the light leaves the Photo in the Photo’s own color', asy
 })
 
 const GREY_PHOTO = catalog.photos.find(({ light }) => light.grey)!
-const GREY_FILES = `${GREY_PHOTO.renditions.jpeg.file.split('-')[0]}-*`
+const GREY_FILES = filesOf(GREY_PHOTO.id)
 
 const mostColor = (colors: Rgb[]) => highest(colors.map(({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b)))
 
@@ -337,6 +348,95 @@ test('the light still draws when the smallest Rendition does not load', async ({
   expect(refused).toBe(true)
 })
 
+/** Waits until a neighbor's picture has loaded, so a change to it is not held up. */
+const preloaded = (page: Page, id: string) => {
+  const { description } = catalog.photos.find((photo) => photo.id === id)!
+  return expect
+    .poll(() => page.getByAltText(description).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+    .toBeTruthy()
+}
+
+const titled = (page: Page, title: string) => expect(page.getByRole('heading')).toHaveText(title)
+
+test('the light carries through a melt, even one that Next interrupts', async ({ page }) => {
+  test.slow()
+  const [red, green, blue] = [{ r: 220, g: 0, b: 0 }, { r: 0, g: 130, b: 0 }, { r: 0, g: 0, b: 255 }]
+  await replaceRenditions(page, filesOf('meduza-2024-12-29'), red)
+  await replaceRenditions(page, filesOf('909-2024-11-09'), green)
+  await replaceRenditions(page, filesOf('chris-stussy-2024-10-25'), blue)
+  await openLit(page)
+  await preloaded(page, '909-2024-11-09')
+  await play(page, 2000)
+  const first = await page.locator('.light canvas').elementHandle()
+
+  let before = await brightness(page)
+  let biggest = 0
+  const watch = async (frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      await page.clock.fastForward(FRAME)
+      const now = await brightness(page)
+      biggest = Math.max(biggest, highest(now.map((luminance, patch) => Math.abs(luminance - before[patch]!))))
+      before = now
+      expect(await page.locator('.light canvas').evaluate((canvas, original) => canvas === original, first)).toBe(true)
+      await expect(page.locator('.light')).toHaveCSS('opacity', '1', { timeout: 0 })
+    }
+  }
+
+  await page.keyboard.press('ArrowRight')
+  await titled(page, '909')
+  await watch(15)
+  await preloaded(page, 'chris-stussy-2024-10-25')
+  expect(await melting(page)).toBe(true)
+  await page.keyboard.press('ArrowRight')
+  await titled(page, 'Chris Stussy')
+  await watch(75)
+
+  // The glow can change by .6 of full brightness a second. The Photo's edge, fading in or out over it,
+  // adds a little in the patches it crosses.
+  expect(biggest).toBeLessThan((0.6 * 1.2 * FRAME) / 1000)
+
+  const colors = await lightIn(page, await above(page))
+  const total = (channel: keyof Rgb) => colors.reduce((sum, color) => sum + color[channel], 0)
+  expect(total('b')).toBeGreaterThan(2 * Math.max(total('r'), total('g')))
+  const box = (await page.getByRole('img').boundingBox())!
+  const beside = { x: Math.floor(box.x) - 2, y: Math.floor(box.y + box.height / 2), width: 1, height: 1 }
+  expect(farthest(await lightIn(page, beside), blue)).toBeLessThan(8)
+})
+
+test('a light that is lost comes back with the next Photo', async ({ page }) => {
+  await openLit(page)
+  await preloaded(page, '909-2024-11-09')
+  await page
+    .locator('.light canvas')
+    .evaluate((canvas: HTMLCanvasElement) => canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext())
+  await expect(page.locator('.light')).toHaveCSS('opacity', '0')
+  await expect(page.locator('.light canvas')).toHaveCount(0)
+
+  await page.keyboard.press('ArrowRight')
+  await titled(page, '909')
+  await untilLit(page)
+  await expect(page.locator('.light canvas')).toHaveCount(1)
+})
+
+test('a Photo whose light cannot load leaves the next one on the wash', async ({ page }) => {
+  // Only the light asks for a picture it can read, which is a request that names its origin. Refusing
+  // those leaves the Photo itself on the page.
+  await page.route(`https://reactblob1.blob.core.windows.net/photos/${filesOf('909-2024-11-09')}`, (route) =>
+    route.request().headers().origin ? route.abort() : route.continue(),
+  )
+  await openLit(page)
+  await preloaded(page, '909-2024-11-09')
+  await page.keyboard.press('ArrowRight')
+  await titled(page, '909')
+  await expect
+    .poll(async () => {
+      await page.clock.fastForward(FRAME)
+      return page.locator('.light canvas').count()
+    })
+    .toBe(0)
+  await expect(page.locator('.light')).toHaveCSS('opacity', '0')
+})
+
 test('drawing stops while the tab is hidden and resumes without a jump', async ({ page }) => {
   await openLit(page)
   const hide = (hidden: boolean) =>
@@ -413,6 +513,38 @@ test('brightness never flashes more than three times a second, however hard it i
     await page.clock.fastForward(32)
     const now = await brightness(page)
     now.forEach((luminance, patch) => patches[patch]!.push({ time: i * 0.032, luminance }))
+  }
+  expect(Math.max(...patches.map(mostFlashesInOneSecond))).toBeLessThanOrEqual(3)
+})
+
+test('brightness never flashes while Photos change between black and white and the light is stirred', async ({ page }) => {
+  test.slow()
+  const [black, white] = [{ r: 0, g: 0, b: 0 }, { r: 255, g: 255, b: 255 }]
+  await replaceRenditions(page, filesOf('meduza-2024-12-29'), black)
+  await replaceRenditions(page, filesOf('909-2024-11-09'), white)
+  await replaceRenditions(page, filesOf('chris-stussy-2024-10-25'), black)
+  await openLit(page)
+  await preloaded(page, '909-2024-11-09')
+  const { width, height } = page.viewportSize()!
+  const patches: Reading[][] = Array.from({ length: 160 }, () => [])
+  // Black to white, on to black while that melt runs, and back again.
+  const changes = new Map<number, [key: string, title: string]>([
+    [10, ['ArrowRight', '909']],
+    [30, ['ArrowRight', 'Chris Stussy']],
+    [60, ['ArrowLeft', '909']],
+    [68, ['ArrowLeft', 'Meduza']],
+    [76, ['ArrowRight', '909']],
+  ])
+  for (let i = 0; i < 120; i++) {
+    const change = changes.get(i)
+    if (change) {
+      await page.keyboard.press(change[0])
+      await titled(page, change[1])
+    }
+    await page.mouse.move(width * (i % 6 < 3 ? 0.1 : 0.9), height * (0.05 + 0.9 * ((i * 0.13) % 1)))
+    await page.clock.fastForward(FRAME)
+    const now = await brightness(page)
+    now.forEach((luminance, patch) => patches[patch]!.push({ time: (i * FRAME) / 1000, luminance }))
   }
   expect(Math.max(...patches.map(mostFlashesInOneSecond))).toBeLessThanOrEqual(3)
 })
