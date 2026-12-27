@@ -252,7 +252,7 @@ test('remembers Still on and off across visits', () => {
   expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
 })
 
-test('works for the visit when the browser blocks storage', () => {
+function blockStorage() {
   const original = Object.getOwnPropertyDescriptor(window, 'localStorage')!
   Object.defineProperty(window, 'localStorage', {
     configurable: true,
@@ -260,6 +260,11 @@ test('works for the visit when the browser blocks storage', () => {
       throw new DOMException('blocked', 'SecurityError')
     },
   })
+  return () => Object.defineProperty(window, 'localStorage', original)
+}
+
+test('works for the visit when the browser blocks storage', () => {
+  const restore = blockStorage()
   try {
     showPhotos()
     const stillButton = screen.getByRole('button', { name: 'Still' })
@@ -271,7 +276,7 @@ test('works for the visit when the browser blocks storage', () => {
     expect(stillButton.getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId('light').dataset.inputs).toBe('second liquid awake still')
   } finally {
-    Object.defineProperty(window, 'localStorage', original)
+    restore()
   }
 })
 
@@ -316,13 +321,7 @@ test('starts in Still when the device prefers reduced motion, and the visitor’
 })
 
 test('follows a live change to reduced motion until the visitor chooses, even without storage', () => {
-  const original = Object.getOwnPropertyDescriptor(window, 'localStorage')!
-  Object.defineProperty(window, 'localStorage', {
-    configurable: true,
-    get() {
-      throw new DOMException('blocked', 'SecurityError')
-    },
-  })
+  const restore = blockStorage()
   try {
     const changeReducedMotion = stubReducedMotion(false)
     show()
@@ -342,20 +341,21 @@ test('follows a live change to reduced motion until the visitor chooses, even wi
     expect(stillButton.getAttribute('aria-pressed')).toBe('false')
     expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
   } finally {
-    Object.defineProperty(window, 'localStorage', original)
+    restore()
   }
 })
 
 function stubViewTransition() {
   const original = Object.getOwnPropertyDescriptor(document, 'startViewTransition')
   const transitions: Array<{ skipTransition: ReturnType<typeof vi.fn> }> = []
+  const updates: Promise<void>[] = []
   const startViewTransition = vi.fn((update: () => void) => {
     const transition = {
       skipTransition: vi.fn(),
       finished: new Promise<void>(() => {}),
     }
     transitions.push(transition)
-    update()
+    updates.push(Promise.resolve().then(update))
     return transition
   })
   Object.defineProperty(document, 'startViewTransition', {
@@ -365,6 +365,11 @@ function stubViewTransition() {
   return {
     startViewTransition,
     transitions,
+    async flush() {
+      await act(async () => {
+        await Promise.all(updates)
+      })
+    },
     restore() {
       if (original) Object.defineProperty(document, 'startViewTransition', original)
       else Reflect.deleteProperty(document, 'startViewTransition')
@@ -372,12 +377,13 @@ function stubViewTransition() {
   }
 }
 
-test('entering Still stops an active melt and changing Photos in Still swaps immediately', () => {
+test('entering Still stops an active melt and changing Photos in Still swaps immediately', async () => {
   const viewTransition = stubViewTransition()
   try {
     showPhotos()
     fireEvent.load(screen.getByAltText('Red lasers.'))
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await viewTransition.flush()
     expect(screen.getByRole('heading').textContent).toBe('Second')
     expect(viewTransition.startViewTransition).toHaveBeenCalledTimes(1)
 
@@ -393,7 +399,7 @@ test('entering Still stops an active melt and changing Photos in Still swaps imm
   }
 })
 
-test('turning Still off on a reduced-motion device resumes melts', () => {
+test('turning Still off on a reduced-motion device resumes melts', async () => {
   stubReducedMotion(true)
   const viewTransition = stubViewTransition()
   try {
@@ -403,6 +409,7 @@ test('turning Still off on a reduced-motion device resumes melts', () => {
     expect(screen.getByRole('button', { name: 'Still' }).getAttribute('aria-pressed')).toBe('false')
 
     fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    await viewTransition.flush()
     expect(screen.getByRole('heading').textContent).toBe('Second')
     expect(viewTransition.startViewTransition).toHaveBeenCalledTimes(1)
   } finally {

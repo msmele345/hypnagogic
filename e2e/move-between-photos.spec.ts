@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import catalog from '../src/catalog/catalog.json' with { type: 'json' }
 import { RENDITION_CONTAINER } from '../src/catalog/rendition-url.ts'
-import { loaded } from './page.ts'
+import { loaded, melting } from './page.ts'
 
 async function swipe(page: Page, dx: number, dy: number) {
   await page.getByRole('img').evaluate((target, [dx, dy]) => {
@@ -44,9 +44,6 @@ test('only the newest Cover and both neighbors load on opening', async ({ page }
   await expect(page.getByRole('heading')).toHaveText('Meduza')
   expect([...requested].sort()).toEqual(['909-2024-11-09', 'meduza-2024-12-29', 'widespread-panic-2019-08-02'])
 })
-
-const melting = (page: Page) => page.evaluate(() => document.getAnimations().some((animation) =>
-  animation.playState === 'running' && animation.effect?.getTiming().duration === 2000))
 
 test('the Photo and title melt for two seconds and Next skips ahead during the melt', async ({ page }) => {
   await page.goto('/')

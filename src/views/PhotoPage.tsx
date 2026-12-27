@@ -121,22 +121,21 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
   )
 }
 
-function Arrow({ direction }: { direction: 'left' | 'right' }) {
+function ControlSymbol({ path }: { path: string }) {
   return (
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d={direction === 'left' ? 'M21 12H3m7-7-7 7 7 7' : 'M3 12h18m-7-7 7 7-7 7'} />
+      <path d={path} />
     </svg>
   )
 }
 
+function Arrow({ direction }: { direction: 'left' | 'right' }) {
+  return <ControlSymbol path={direction === 'left' ? 'M21 12H3m7-7-7 7 7 7' : 'M3 12h18m-7-7 7 7-7 7'} />
+}
+
 function StillSymbol({ active }: { active: boolean }) {
-  return (
-    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d={active ? 'M5 13l4 4L19 7' : 'M9 5v14M15 5v14'} />
-    </svg>
-  )
+  return <ControlSymbol path={active ? 'M5 13l4 4L19 7' : 'M9 5v14M15 5v14'} />
 }
 
 function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, onRetry }: {

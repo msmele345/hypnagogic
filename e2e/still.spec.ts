@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
-import { loaded } from './page.ts'
+import { loaded, melting } from './page.ts'
 
 const countFrames = (page: Page) =>
   page.addInitScript(() => {
@@ -21,10 +21,6 @@ const frameCount = (page: Page) =>
 
 const resetFrameCount = (page: Page) =>
   page.evaluate(() => (window as unknown as { resetFrameCount: () => void }).resetFrameCount())
-
-const melting = (page: Page) =>
-  page.evaluate(() => document.getAnimations().some((animation) =>
-    animation.playState === 'running' && animation.effect?.getTiming().duration === 2000))
 
 const average = (data: Buffer) => data.reduce((sum, value) => sum + value, 0) / data.length
 
@@ -122,21 +118,21 @@ test('Still works by keyboard, keeps its active mark across focus and Photo chan
   expect(await symbol()).not.toBe(restingSymbol)
   expect(await underline()).toContain('underline')
 
-  for (const { width, height, left, bottom } of [
-    { width: 320, height: 568, left: 0, bottom: 0 },
-    { width: 375, height: 667, left: 0, bottom: 34 },
-    { width: 667, height: 375, left: 44, bottom: 21 },
+  for (const { width, height, left, right, bottom } of [
+    { width: 320, height: 568, left: 0, right: 0, bottom: 0 },
+    { width: 375, height: 667, left: 0, right: 0, bottom: 34 },
+    { width: 667, height: 375, left: 44, right: 44, bottom: 21 },
   ]) {
     await page.setViewportSize({ width, height })
-    await device.send('Emulation.setSafeAreaInsetsOverride', { insets: { left, bottom } })
+    await device.send('Emulation.setSafeAreaInsetsOverride', { insets: { left, right, bottom } })
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
     expect(overflow).toBe(0)
-    const caption = (await page.getByRole('heading').boundingBox())!
+    const caption = (await page.locator('.caption').boundingBox())!
     for (const name of ['Previous', 'Next', 'Still']) {
       const box = (await page.getByRole('button', { name }).boundingBox())!
       expect(box.height).toBeGreaterThanOrEqual(44)
       expect(box.x).toBeGreaterThanOrEqual(left)
-      expect(box.x + box.width).toBeLessThanOrEqual(width)
+      expect(box.x + box.width).toBeLessThanOrEqual(width - right)
       expect(box.y).toBeGreaterThanOrEqual(caption.y + caption.height)
       expect(box.y + box.height).toBeLessThanOrEqual(height - bottom)
     }
