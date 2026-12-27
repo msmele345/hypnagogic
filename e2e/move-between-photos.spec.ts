@@ -93,14 +93,16 @@ test('the Photo controls distinguish keyboard focus, hover and press', async ({ 
   await page.goto('/')
   await loaded(page)
   const controls = page.getByRole('navigation', { name: 'Photos' })
-  await expect(controls.getByRole('button')).toHaveCount(2)
-  for (const name of ['Previous', 'Next']) {
+  await expect(controls.getByRole('button')).toHaveCount(3)
+  for (const name of ['Previous', 'Next', 'Still']) {
     const button = controls.getByRole('button', { name })
     await page.keyboard.press('Tab')
     await expect(button).toBeFocused()
     await expect(button).not.toHaveCSS('outline-style', 'none')
   }
+  await page.keyboard.press('Shift+Tab')
   const next = controls.getByRole('button', { name: 'Next' })
+  await expect(next).toBeFocused()
   const fill = () => next.evaluate((button) => getComputedStyle(button).backgroundColor)
   const resting = await fill()
   if (!isMobile) {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { sampleCatalog } from '../catalog/sample.ts'
 import { PhotoPage } from './PhotoPage.tsx'
@@ -8,6 +8,13 @@ vi.mock('../light/LightStage.tsx', () => import('../light/LightStage.fake.tsx'))
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+  try {
+    localStorage.clear()
+  } catch {
+    // Some tests block storage access.
+  }
   history.replaceState(null, '', '/')
 })
 
@@ -182,4 +189,223 @@ test('returning to a preloaded Photo waits for its new light to draw', () => {
   fireEvent.keyDown(window, { key: 'ArrowLeft' })
   expect(screen.getByRole('heading').textContent).toBe('Phish')
   expect(getComputedStyle(screen.getByTestId('light').parentElement!).opacity).toBe('0')
+})
+
+test('Still is always visible, stops and resumes the light, changes its symbol, and stays on across Photos', () => {
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  fireEvent.click(screen.getByText('first frame'))
+  const stillButton = screen.getByRole('button', { name: 'Still' })
+  const light = () => screen.getByTestId('light')
+  const visible = () => getComputedStyle(light().parentElement!).opacity
+  const symbol = () => stillButton.querySelector('svg path')!.getAttribute('d')
+
+  expect(stillButton.getAttribute('aria-pressed')).toBe('false')
+  expect(light().dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+  expect(visible()).toBe('1')
+  const restingSymbol = symbol()
+
+  fireEvent.click(stillButton)
+  expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+  expect(light().dataset.inputs).toBe('phish-2024-04-21 liquid awake still')
+  expect(visible()).toBe('0')
+  expect(symbol()).not.toBe(restingSymbol)
+
+  fireEvent.click(stillButton)
+  expect(stillButton.getAttribute('aria-pressed')).toBe('false')
+  expect(light().dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+  expect(visible()).toBe('0')
+  fireEvent.click(screen.getByText('first frame'))
+  expect(visible()).toBe('1')
+  expect(symbol()).toBe(restingSymbol)
+})
+
+test('Still stays pressed and keeps quality still after changing Photos', () => {
+  showPhotos()
+  const stillButton = screen.getByRole('button', { name: 'Still' })
+  fireEvent.click(stillButton)
+  expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+  expect(screen.getByRole('heading').textContent).toBe('Second')
+  expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('second liquid awake still')
+})
+
+test('remembers Still on and off across visits', () => {
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  fireEvent.click(screen.getByRole('button', { name: 'Still' }))
+  cleanup()
+
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  expect(screen.getByRole('button', { name: 'Still' }).getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake still')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Still' }))
+  cleanup()
+
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  expect(screen.getByRole('button', { name: 'Still' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+})
+
+test('works for the visit when the browser blocks storage', () => {
+  const original = Object.getOwnPropertyDescriptor(window, 'localStorage')!
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new DOMException('blocked', 'SecurityError')
+    },
+  })
+  try {
+    showPhotos()
+    const stillButton = screen.getByRole('button', { name: 'Still' })
+    fireEvent.click(stillButton)
+    expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.load(screen.getByAltText('Red lasers.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('heading').textContent).toBe('Second')
+    expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('light').dataset.inputs).toBe('second liquid awake still')
+  } finally {
+    Object.defineProperty(window, 'localStorage', original)
+  }
+})
+
+function stubReducedMotion(initial: boolean) {
+  const listeners = new Set<(event: MediaQueryListEvent) => void>()
+  let matches = initial
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    get matches() { return query === '(prefers-reduced-motion: reduce)' && matches },
+    media: query,
+    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      if (query === '(prefers-reduced-motion: reduce)') listeners.add(listener)
+    },
+    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
+      listeners.delete(listener)
+    },
+  }))
+  return (next: boolean) => {
+    matches = next
+    act(() => {
+      for (const listener of listeners) listener({ matches: next } as MediaQueryListEvent)
+    })
+  }
+}
+
+test('starts in Still when the device prefers reduced motion, and the visitor’s choice wins', () => {
+  stubReducedMotion(true)
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  const stillButton = screen.getByRole('button', { name: 'Still' })
+  expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake still')
+
+  fireEvent.click(stillButton)
+  expect(stillButton.getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+  cleanup()
+
+  show()
+  fireEvent.load(screen.getByRole('img'))
+  expect(screen.getByRole('button', { name: 'Still' }).getAttribute('aria-pressed')).toBe('false')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+})
+
+test('follows a live change to reduced motion until the visitor chooses, even without storage', () => {
+  const original = Object.getOwnPropertyDescriptor(window, 'localStorage')!
+  Object.defineProperty(window, 'localStorage', {
+    configurable: true,
+    get() {
+      throw new DOMException('blocked', 'SecurityError')
+    },
+  })
+  try {
+    const changeReducedMotion = stubReducedMotion(false)
+    show()
+    fireEvent.load(screen.getByRole('img'))
+    const stillButton = screen.getByRole('button', { name: 'Still' })
+    expect(stillButton.getAttribute('aria-pressed')).toBe('false')
+
+    changeReducedMotion(true)
+    expect(stillButton.getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake still')
+
+    fireEvent.click(stillButton)
+    expect(stillButton.getAttribute('aria-pressed')).toBe('false')
+
+    changeReducedMotion(false)
+    changeReducedMotion(true)
+    expect(stillButton.getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('light').dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
+  } finally {
+    Object.defineProperty(window, 'localStorage', original)
+  }
+})
+
+function stubViewTransition() {
+  const original = Object.getOwnPropertyDescriptor(document, 'startViewTransition')
+  const transitions: Array<{ skipTransition: ReturnType<typeof vi.fn> }> = []
+  const startViewTransition = vi.fn((update: () => void) => {
+    const transition = {
+      skipTransition: vi.fn(),
+      finished: new Promise<void>(() => {}),
+    }
+    transitions.push(transition)
+    update()
+    return transition
+  })
+  Object.defineProperty(document, 'startViewTransition', {
+    configurable: true,
+    value: startViewTransition,
+  })
+  return {
+    startViewTransition,
+    transitions,
+    restore() {
+      if (original) Object.defineProperty(document, 'startViewTransition', original)
+      else Reflect.deleteProperty(document, 'startViewTransition')
+    },
+  }
+}
+
+test('entering Still stops an active melt and changing Photos in Still swaps immediately', () => {
+  const viewTransition = stubViewTransition()
+  try {
+    showPhotos()
+    fireEvent.load(screen.getByAltText('Red lasers.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('heading').textContent).toBe('Second')
+    expect(viewTransition.startViewTransition).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Still' }))
+    expect(viewTransition.transitions[0]!.skipTransition).toHaveBeenCalledTimes(1)
+
+    fireEvent.load(screen.getByAltText('Green lasers.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('heading').textContent).toBe('Third')
+    expect(viewTransition.startViewTransition).toHaveBeenCalledTimes(1)
+  } finally {
+    viewTransition.restore()
+  }
+})
+
+test('turning Still off on a reduced-motion device resumes melts', () => {
+  stubReducedMotion(true)
+  const viewTransition = stubViewTransition()
+  try {
+    showPhotos()
+    fireEvent.load(screen.getByAltText('Red lasers.'))
+    fireEvent.click(screen.getByRole('button', { name: 'Still' }))
+    expect(screen.getByRole('button', { name: 'Still' }).getAttribute('aria-pressed')).toBe('false')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }))
+    expect(screen.getByRole('heading').textContent).toBe('Second')
+    expect(viewTransition.startViewTransition).toHaveBeenCalledTimes(1)
+  } finally {
+    viewTransition.restore()
+  }
 })
