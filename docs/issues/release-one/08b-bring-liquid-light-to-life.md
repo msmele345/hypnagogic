@@ -6,18 +6,18 @@
 
 **Blocked by:** 06, 07, 08
 
-**Status:** ready-for-agent
+**Status:** in-review
 
-- [ ] Check that the real `LightStage` draws in a browser before judging the look.
-- [ ] Currents of color appear to flow from the brightest parts of the Photo. Dark areas stay quieter.
-- [ ] With no input, the light continues to move gently. Its direction, speed and scale vary across the page.
-- [ ] A pointer or finger stirs the light locally. After it stops, the disturbance travels a little farther and settles back into the surrounding flow.
-- [ ] The light blends through a melt without a visible restart, sudden color change or gap, even when Next interrupts a melt.
-- [ ] The Photo stays sharp, complete and dominant between melts. Both Grey photos get the same movement from Borrowed light without tinting the Photo.
-- [ ] Still stops motion immediately, including during a melt. Changing Photos in Still is immediate. The motionless wash still works without WebGL2.
-- [ ] Repeat the browser checks for contrast, brightness changes and flashes from 03, including a change of Photo. Drawing still stops in a hidden tab.
-- [ ] Record frame rates before and after on the same device with the same browser, viewport, Photos and gestures. Include the setup and results in the pull request.
-- [ ] Include short before-and-after recordings in the pull request showing the light moving on its own, a gesture and a melt. Use the same sequence in both recordings.
+- [x] Check that the real `LightStage` draws in a browser before judging the look.
+- [x] Currents of color appear to flow from the brightest parts of the Photo. Dark areas stay quieter.
+- [x] With no input, the light continues to move gently. Its direction, speed and scale vary across the page.
+- [x] A pointer or finger stirs the light locally. After it stops, the disturbance travels a little farther and settles back into the surrounding flow.
+- [x] The light blends through a melt without a visible restart, sudden color change or gap, even when Next interrupts a melt.
+- [x] The Photo stays sharp, complete and dominant between melts. Both Grey photos get the same movement from Borrowed light without tinting the Photo.
+- [x] Still stops motion immediately, including during a melt. Changing Photos in Still is immediate. The motionless wash still works without WebGL2.
+- [x] Repeat the browser checks for contrast, brightness changes and flashes from 03, including a change of Photo. Drawing still stops in a hidden tab.
+- [x] Record frame rates before and after on the same device with the same browser, viewport, Photos and gestures. Include the setup and results in the pull request.
+- [x] Include short before-and-after recordings in the pull request showing the light moving on its own, a gesture and a melt. Use the same sequence in both recordings.
 - [ ] **Owner:** compare both versions on a computer and a phone using Vercel previews and the Photos below. The light feels connected to each stage and the Photo is still the first thing you notice.
 
 ## Photos to compare

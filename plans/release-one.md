@@ -56,3 +56,5 @@ Anything noticed during one ticket that belongs to another, one line each.
 - 04: only `2024_phish-2` and `2024_arc_expansions2` come out Grey when all 20 Originals are read, matching the table above.
 - 05: Renditions keep the name the import gave them, after their Original's hash, so correcting an Artist before publishing leaves no strays in the container. Only the first Photo's are named after its `id`.
 - 13: the Draft keeps its entry for a Photo after it is published, and publish ignores it. Until the Review sheet exists, correct a published Photo in `catalog.json`.
+- 19: the light loads its own small Rendition only when a Photo is shown, so on a slow connection the last Photo's colors stay until it arrives. Loading the neighbors' ahead would fix it.
+- 19: holding an arrow key changes the Photo about five times a second. The light can't flash at that speed, but nothing limits the Photo itself.
