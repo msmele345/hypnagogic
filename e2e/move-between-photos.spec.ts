@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import catalog from '../src/catalog/catalog.json' with { type: 'json' }
 import { RENDITION_CONTAINER } from '../src/catalog/rendition-url.ts'
-import { loaded } from './page.ts'
+import { loaded, melting } from './page.ts'
 
 async function swipe(page: Page, dx: number, dy: number) {
   await page.getByRole('img').evaluate((target, [dx, dy]) => {
@@ -44,9 +44,6 @@ test('only the newest Cover and both neighbors load on opening', async ({ page }
   await expect(page.getByRole('heading')).toHaveText('Meduza')
   expect([...requested].sort()).toEqual(['909-2024-11-09', 'meduza-2024-12-29', 'widespread-panic-2019-08-02'])
 })
-
-const melting = (page: Page) => page.evaluate(() => document.getAnimations().some((animation) =>
-  animation.playState === 'running' && animation.effect?.getTiming().duration === 2000))
 
 test('the Photo and title melt for two seconds and Next skips ahead during the melt', async ({ page }) => {
   await page.goto('/')
@@ -93,14 +90,16 @@ test('the Photo controls distinguish keyboard focus, hover and press', async ({ 
   await page.goto('/')
   await loaded(page)
   const controls = page.getByRole('navigation', { name: 'Photos' })
-  await expect(controls.getByRole('button')).toHaveCount(2)
-  for (const name of ['Previous', 'Next']) {
+  await expect(controls.getByRole('button')).toHaveCount(3)
+  for (const name of ['Previous', 'Next', 'Still']) {
     const button = controls.getByRole('button', { name })
     await page.keyboard.press('Tab')
     await expect(button).toBeFocused()
     await expect(button).not.toHaveCSS('outline-style', 'none')
   }
+  await page.keyboard.press('Shift+Tab')
   const next = controls.getByRole('button', { name: 'Next' })
+  await expect(next).toBeFocused()
   const fill = () => next.evaluate((button) => getComputedStyle(button).backgroundColor)
   const resting = await fill()
   if (!isMobile) {

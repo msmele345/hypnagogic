@@ -6,13 +6,13 @@
 
 **Blocked by:** 03, 06b
 
-**Status:** ready-for-agent
+**Status:** in-review
 
-- [ ] A Still button is always visible on the Photo page, works by keyboard, and tells assistive technology whether it is on.
-- [ ] Still uses the layout from 06b. Its active state remains clear after focus moves away and after changing Photos, without relying on color alone.
-- [ ] Turning it on stops all motion immediately. Turning it off resumes without reloading the page.
-- [ ] The choice is remembered. If the browser blocks storage, it lasts for the visit and nothing breaks.
-- [ ] A device set to reduce motion starts in Still. Once a visitor has chosen, their choice wins.
-- [ ] No frames are drawn in Still, so it also saves battery.
-- [ ] Changing Photo in Still is an immediate swap.
-- [ ] A browser test compares two screenshots taken seconds apart in Still and finds them identical.
+- [x] A Still button is always visible on the Photo page, works by keyboard, and tells assistive technology whether it is on.
+- [x] Still uses the layout from 06b. Its active state remains clear after focus moves away and after changing Photos, without relying on color alone.
+- [x] Turning it on stops all motion immediately. Turning it off resumes without reloading the page.
+- [x] The choice is remembered. If the browser blocks storage, it lasts for the visit and nothing breaks.
+- [x] A device set to reduce motion starts in Still. Once a visitor has chosen, their choice wins.
+- [x] No frames are drawn in Still, so it also saves battery.
+- [x] Changing Photo in Still is an immediate swap.
+- [x] A browser test compares two screenshots taken seconds apart in Still and finds them identical.

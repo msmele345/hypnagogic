@@ -88,6 +88,10 @@
   transition: opacity 1.2s;
 }
 
+.photo-page[data-still] .light {
+  transition: none;
+}
+
 .caption {
   position: relative;
   /* Keeps the shade above the light, not under it. */
@@ -120,7 +124,8 @@
   line-height: 1.5;
 }
 
-.announcement {
+.announcement,
+.direction-label {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -139,25 +144,25 @@
 }
 
 .photo-controls {
+  --inset-left: max(0.5rem, env(safe-area-inset-left));
+  --inset-right: max(0.5rem, env(safe-area-inset-right));
+  box-sizing: border-box;
   grid-row: 3;
-  margin-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  margin-inline: var(--inset-left) var(--inset-right);
+  max-width: calc(100% - var(--inset-left) - var(--inset-right));
   padding: 3px;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
 }
 
-/* A hairline between the two directions, outside either button's focus ring. */
-.photo-controls::before {
-  content: '';
-  position: absolute;
-  justify-self: center;
+.control-rule {
   width: 1px;
-  height: 1.125rem;
+  height: 1.375rem;
+  margin-inline: 3px;
   background: rgb(255 255 255 / 0.3);
+  flex-shrink: 0;
 }
 
 .photo-page button {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -171,16 +176,32 @@
   font: inherit;
   font-size: 0.9375rem;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.photo-page button[aria-pressed='true'] {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.photo-page button[aria-pressed='true'] .still-label {
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 0.2em;
 }
 
 @media (hover: hover) {
   .photo-page button:hover {
     background: rgb(255 255 255 / 0.15);
   }
+
+  .photo-page button[aria-pressed='true']:hover {
+    background: rgb(255 255 255 / 0.24);
+  }
 }
 
-.photo-page button:active {
+.photo-page button:active,
+.photo-page button[aria-pressed='true']:active {
   background: white;
   color: black;
 }
@@ -189,6 +210,25 @@
   outline: 2px solid white;
   outline-offset: -2px;
   box-shadow: inset 0 0 0 4px black;
+}
+
+@media (max-width: 30rem) {
+  .photo-controls button {
+    min-width: max(46px, 2.875rem);
+    padding: 0 0.75rem;
+  }
+
+  .still-control {
+    flex-direction: column;
+    gap: 0.125rem;
+    padding: 0.25rem 0.75rem;
+    line-height: 1;
+  }
+
+  .still-control svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 .load-error {

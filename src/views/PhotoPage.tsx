@@ -14,11 +14,30 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
   })
   const [changed, setChanged] = useState(false)
   const [wanted, setWanted] = useState(current)
+  const [still, toggleStill] = useStill()
   const swipe = useRef<React.Touch | undefined>(undefined)
+  const activeTransition = useRef<ViewTransition | null>(null)
   const previousButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const previous = order.move(current, -1)
   const next = order.move(current, 1)
+
+  const stopTransition = useCallback(() => {
+    activeTransition.current?.skipTransition()
+    activeTransition.current = null
+  }, [])
+
+  const trackTransition = useCallback((transition: ViewTransition) => {
+    activeTransition.current = transition
+    const clear = () => {
+      if (activeTransition.current === transition) activeTransition.current = null
+    }
+    transition.finished?.then(clear, clear)
+  }, [])
+
+  useEffect(() => {
+    if (still) stopTransition()
+  }, [still, stopTransition])
 
   const show = useCallback((entry: PhotoWithNight) => {
     history.replaceState(history.state, '', `/photo/${entry.photo.id}`)
@@ -40,6 +59,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
   return (
     <main
       className="photo-page"
+      data-still={still || undefined}
       style={washOf(current.lightFrom.light)}
       onTouchStart={({ touches }) => {
         swipe.current = touches.length === 1 ? touches[0] : undefined
@@ -63,41 +83,68 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
           entry={entry}
           current={entry === current}
           wanted={entry === wanted}
+          still={still}
           onReady={show}
+          onTransition={trackTransition}
           onRetry={() => (entry === next ? nextButton : previousButton).current?.focus()}
         />
       ))}
       <div className="announcement" role="status" aria-atomic="true">
         {changed && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
       </div>
-      {previous !== current && (
-        <nav className="photo-controls" aria-label="Photos">
-          <button ref={previousButton} onClick={() => setWanted(previous)}>
-            <Arrow direction="left" /> Previous
-          </button>
-          <button ref={nextButton} onClick={() => setWanted(next)}>
-            Next <Arrow direction="right" />
-          </button>
-        </nav>
-      )}
+      <nav className="photo-controls" aria-label="Photos">
+        {previous !== current && (
+          <>
+            <button type="button" ref={previousButton} onClick={() => setWanted(previous)}>
+              <Arrow direction="left" /> <span className="direction-label">Previous</span>
+            </button>
+            <button type="button" ref={nextButton} onClick={() => setWanted(next)}>
+              <span className="direction-label">Next</span> <Arrow direction="right" />
+            </button>
+            <span className="control-rule" aria-hidden="true" />
+          </>
+        )}
+        <button
+          type="button"
+          className="still-control"
+          aria-pressed={still}
+          onClick={() => {
+            if (!still) stopTransition()
+            toggleStill()
+          }}
+        >
+          <StillSymbol active={still} />
+          <span className="still-label">Still</span>
+        </button>
+      </nav>
     </main>
   )
 }
 
-function Arrow({ direction }: { direction: 'left' | 'right' }) {
+function ControlSymbol({ path }: { path: string }) {
   return (
     <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
       stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d={direction === 'left' ? 'M21 12H3m7-7-7 7 7 7' : 'M3 12h18m-7-7 7 7-7 7'} />
+      <path d={path} />
     </svg>
   )
 }
 
-function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
+function Arrow({ direction }: { direction: 'left' | 'right' }) {
+  return <ControlSymbol path={direction === 'left' ? 'M21 12H3m7-7-7 7 7 7' : 'M3 12h18m-7-7 7 7-7 7'} />
+}
+
+function StillSymbol({ active }: { active: boolean }) {
+  return <ControlSymbol path={active ? 'M5 13l4 4L19 7' : 'M9 5v14M15 5v14'} />
+}
+
+function PhotoArticle({ entry, current, wanted, still, onReady, onTransition, onRetry }: {
   entry: PhotoWithNight
   current: boolean
   wanted: boolean
+  still: boolean
   onReady: (entry: PhotoWithNight) => void
+  onTransition: (transition: ViewTransition) => void
   onRetry: () => void
 }) {
   const { photo, night, lightFrom } = entry
@@ -111,17 +158,18 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
 
   useEffect(() => {
     if (!wanted || current || load !== 'ready') return
-    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (still || !document.startViewTransition) {
       onReady(entry)
       return
     }
     // Capture the old light, Photo and title together. A later request can overtake the capture.
     let cancelled = false
-    document.startViewTransition(() => {
+    const transition = document.startViewTransition(() => {
       if (!cancelled) flushSync(() => onReady(entry))
     })
+    onTransition(transition)
     return () => { cancelled = true }
-  }, [wanted, current, load, entry, onReady])
+  }, [wanted, current, load, still, entry, onReady, onTransition])
 
   return (
     <>
@@ -150,7 +198,7 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
               />
             </picture>
             {/* The Photo comes first. Until the light has drawn, and if it never can, the wash shows. */}
-            {current && load === 'ready' && <PhotoLight photo={photo} lightFrom={lightFrom} />}
+            {current && load === 'ready' && <PhotoLight photo={photo} lightFrom={lightFrom} still={still} />}
           </div>
           {current && (
             <div className="caption">
@@ -188,17 +236,18 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
   )
 }
 
-function PhotoLight({ photo, lightFrom }: { photo: Photo; lightFrom: Photo }) {
+function PhotoLight({ photo, lightFrom, still }: { photo: Photo; lightFrom: Photo; still: boolean }) {
   const [lit, setLit] = useState(false)
+  if (still && lit) setLit(false)
   return (
-    <div className="light" style={{ opacity: lit ? 1 : 0 }}>
+    <div className="light" style={{ opacity: !still && lit ? 1 : 0 }}>
       <LightStage
         photo={photo}
         lightFrom={lightFrom}
         view="liquid"
         asleep={false}
-        quality="full"
-        onFirstFrame={() => setLit(true)}
+        quality={still ? 'still' : 'full'}
+        onFirstFrame={() => { if (!still) setLit(true) }}
         onLostGpu={() => setLit(false)}
       />
     </div>
@@ -217,6 +266,55 @@ function fittedWidth({ width, height }: Photo, widest: string, tallest: string):
 function washOf({ colors }: Light): CSSProperties {
   const channels = colors.map((color) => color.map((channel) => `${channel * 100}%`).join(' '))
   return Object.fromEntries(channels.map((value, index) => [`--color-${index + 1}`, value]))
+}
+
+const STILL_KEY = 'still'
+
+function reducedMotionQuery(): MediaQueryList | undefined {
+  return typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : undefined
+}
+
+function useStill(): [boolean, () => void] {
+  const [choice, setChoice] = useState<boolean | null>(savedStill)
+  const [reduced, setReduced] = useState(() => reducedMotionQuery()?.matches ?? false)
+
+  useEffect(() => {
+    const media = reducedMotionQuery()
+    if (!media) return
+    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches)
+    media.addEventListener?.('change', onChange)
+    return () => media.removeEventListener?.('change', onChange)
+  }, [])
+
+  const still = choice ?? reduced
+  const toggle = useCallback(() => {
+    const next = !still
+    setChoice(next)
+    rememberStill(next)
+  }, [still])
+
+  return [still, toggle]
+}
+
+function savedStill(): boolean | null {
+  try {
+    const value = window.localStorage.getItem(STILL_KEY)
+    if (value === 'on') return true
+    if (value === 'off') return false
+    return null
+  } catch {
+    return null
+  }
+}
+
+function rememberStill(value: boolean) {
+  try {
+    window.localStorage.setItem(STILL_KEY, value ? 'on' : 'off')
+  } catch {
+    // Storage may be blocked; the choice still lasts for this visit.
+  }
 }
 
 // Catalog dates are local to the Venue. Reading and writing them both as UTC keeps them unchanged.
