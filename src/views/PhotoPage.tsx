@@ -40,7 +40,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
   return (
     <main
       className="photo-page"
-      style={washOf(current.photo.light)}
+      style={washOf(current.lightFrom.light)}
       onTouchStart={({ touches }) => {
         swipe.current = touches.length === 1 ? touches[0] : undefined
       }}
@@ -100,7 +100,7 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
   onReady: (entry: PhotoWithNight) => void
   onRetry: () => void
 }) {
-  const { photo, night } = entry
+  const { photo, night, lightFrom } = entry
   const { avif, jpeg } = photo.renditions
   const width = fittedWidth(photo, '100vw - 2rem', 'max(100svh - 16rem, 55svh)')
   // The sizes attribute can't use env(). Reserve the home bar in the layout only.
@@ -150,7 +150,7 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
               />
             </picture>
             {/* The Photo comes first. Until the light has drawn, and if it never can, the wash shows. */}
-            {current && load === 'ready' && <PhotoLight photo={photo} />}
+            {current && load === 'ready' && <PhotoLight photo={photo} lightFrom={lightFrom} />}
           </div>
           {current && (
             <div className="caption">
@@ -188,12 +188,13 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
   )
 }
 
-function PhotoLight({ photo }: { photo: Photo }) {
+function PhotoLight({ photo, lightFrom }: { photo: Photo; lightFrom: Photo }) {
   const [lit, setLit] = useState(false)
   return (
     <div className="light" style={{ opacity: lit ? 1 : 0 }}>
       <LightStage
         photo={photo}
+        lightFrom={lightFrom}
         view="liquid"
         asleep={false}
         quality="full"

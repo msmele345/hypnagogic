@@ -15,13 +15,12 @@ const FASTEST_PULL = 1.5
 type Point = [x: number, y: number]
 
 /**
- * Pours the Photo's light over the page from the edges of `photoBox`, the element the Photo fills.
+ * Pours `lightFrom`'s colors over the page from the edges of `photoBox`, the element `photo` fills.
  * Does nothing if the browser can't draw it. Returns a function that stops and frees everything.
  */
 export function startLiquidLight(
   photoBox: HTMLElement,
-  photo: Photo,
-  { onFirstFrame, onLostGpu }: Pick<LightStageProps, 'onFirstFrame' | 'onLostGpu'>,
+  { photo, lightFrom, onFirstFrame, onLostGpu }: Pick<LightStageProps, 'photo' | 'lightFrom' | 'onFirstFrame' | 'onLostGpu'>,
 ): () => void {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' })
@@ -45,10 +44,11 @@ export function startLiquidLight(
   )
   photoBox.append(canvas)
 
-  loadPhoto(photo)
-    .then((picture) => {
+  const shown = loadPhoto(photo)
+  Promise.all([shown, lightFrom === photo ? shown : loadPhoto(lightFrom)])
+    .then(([picture, lender]) => {
       if (signal.aborted) return
-      const draw = prepare(gl, canvas, photoBox, picture)
+      const draw = prepare(gl, canvas, photoBox, picture, lender)
       const pointer = followPointer(signal)
       whileVisible(signal, onFirstFrame, (step) => draw(step, pointer(step)))
     })
@@ -133,7 +133,13 @@ function followPointer(signal: AbortSignal): (step: number) => Pointer {
 }
 
 /** Sets up the GPU, and returns a function that draws one frame. Throws if this GPU can't. */
-function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, photoBox: HTMLElement, picture: HTMLImageElement) {
+function prepare(
+  gl: WebGL2RenderingContext,
+  canvas: HTMLCanvasElement,
+  photoBox: HTMLElement,
+  picture: HTMLImageElement,
+  lender: HTMLImageElement,
+) {
   // Either one lets the ink hold values finer and brighter than a screen's. Phones often have only the second.
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) {
     throw new Error('This GPU has no float buffers')
@@ -147,6 +153,7 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, photoBox
   const programs = { ink: program(gl, INK), glow: program(gl, GLOW), page: program(gl, PAGE) }
   gl.bindVertexArray(gl.createVertexArray())
   const photo = photoTexture(gl, picture)
+  const light = lender === picture ? photo : photoTexture(gl, lender)
   let ink: Pair | undefined
   let glow: Pair | undefined
   let time = 0
@@ -195,6 +202,7 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement, photoBox
 
     const inkPass = use('ink', ink.next)
     inkPass.texture('uInk', 1, ink.current.texture)
+    inkPass.texture('uLight', 3, light)
     gl.uniform2f(inkPass.uniform('uPointer'), ...at)
     gl.uniform2f(inkPass.uniform('uPull'), ...pull)
     fill()

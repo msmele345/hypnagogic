@@ -16,6 +16,7 @@ in vec2 uv;
 out vec4 result;
 
 uniform sampler2D uPhoto;
+uniform sampler2D uLight;
 uniform float uAspect;   // page width over page height
 uniform vec4 uBox;       // the Photo's left, top, width and height
 uniform float uTime;     // seconds of light drawn so far
@@ -58,8 +59,8 @@ float outside(vec2 p) {
   vec2 q = abs(p - uBox.xy - uBox.zw * .5) - uBox.zw * .5;
   return length(max(q, 0.)) + min(max(q.x, q.y), 0.);
 }
-// The Photo's color at a position. Past its edges it carries on as a reflection.
-vec3 photo(vec2 p, float blur) { return textureLod(uPhoto, (p - uBox.xy) / uBox.zw, blur).rgb; }
+// A picture's color at a position, laid over the Photo's box. Past its edges it carries on as a reflection.
+vec3 onBox(sampler2D picture, vec2 p, float blur) { return textureLod(picture, (p - uBox.xy) / uBox.zw, blur).rgb; }
 `
 
 /** Moves the ink one step: out from the Photo, along the swirls, and after the pointer. */
@@ -71,9 +72,9 @@ uniform vec2 uPull;      // how fast the pointer is moving
 void main() {
   vec2 p = place();
   vec2 drift = swirl(p * 1.35 + vec2(uTime * .035, uTime * .05));
-  // The Photo's own light, out of focus and reflected across the page. The ink starts as this and
-  // slowly settles back to it, so no part of the page goes black.
-  vec3 settled = saturate(photo(p + drift * .1, 5.), 1.55) * .8;
+  // The light, out of focus and reflected across the page. The ink starts as this and slowly
+  // settles back to it, so no part of the page goes black.
+  vec3 settled = saturate(onBox(uLight, p + drift * .1, 5.), 1.55) * .8;
   if (uFirst) { result = vec4(settled, 1); return; }
 
   float d = outside(p);
@@ -85,7 +86,7 @@ void main() {
   vec2 from = p - flow * uStep;
   vec3 ink = mix(settled, texture(uInk, vec2(from.x / uAspect, 1. - from.y)).rgb, exp(-uStep * .13));
   float pouring = smoothstep(.012, -.012, d);
-  ink = mix(ink, saturate(photo(p, 0.), 1.55) * 1.25, pouring * (1. - exp(-uStep * 5.)));
+  ink = mix(ink, saturate(onBox(uLight, p, 0.), 1.55) * 1.25, pouring * (1. - exp(-uStep * 5.)));
   result = vec4(min(ink, 3.), 1);
 }`
 
@@ -133,7 +134,7 @@ void main() {
     // The Photo's edge is drawn out into the ink instead of ending in a line.
     float torn = d / REACH / (.35 + .65 * clouds(p * 9. + uTime * .12));
     vec2 nearest = clamp(p + swirl(p * 4. + uTime * .06) * max(d, 0.) * .5, uBox.xy, uBox.xy + uBox.zw);
-    vec3 edge = photo(nearest, clamp(torn, 0., 1.) * 3.);
+    vec3 edge = onBox(uPhoto, nearest, clamp(torn, 0., 1.) * 3.);
     color = mix(edge, color, smoothstep(0., 1., torn));
   }
   color += (hash(gl_FragCoord.xy) - .5) / 255.;

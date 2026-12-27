@@ -88,6 +88,26 @@ test('the wash behind the Photo is made of its three main colors', () => {
   ])
 })
 
+test('a Grey photo is shown as it is, while its wash and light are borrowed', () => {
+  history.replaceState(null, '', '/photo/grey')
+  show(({ photos }) => {
+    const lender = photos[0]!
+    const colors: typeof lender.light.colors = [[0.5, 0.5, 0.5], [0.4, 0.4, 0.4], [0.3, 0.3, 0.3]]
+    photos.push({ ...lender, id: 'grey', description: 'Grey smoke.', light: { ...lender.light, colors, grey: true } })
+  })
+  const picture = screen.getByRole<HTMLImageElement>('img')
+  fireEvent.load(picture)
+  const { style } = screen.getByRole('main')
+  expect(['--color-1', '--color-2', '--color-3'].map((name) => style.getPropertyValue(name))).toEqual([
+    '10% 20% 90%',
+    '90% 10% 20%',
+    '10% 80% 30%',
+  ])
+  expect(screen.getByTestId('light').dataset.lightFrom).toBe('phish-2024-04-21')
+  expect(screen.getByTestId('light').dataset.inputs).toBe('grey liquid awake full')
+  expect(picture.alt).toBe('Grey smoke.')
+})
+
 function showPhotos() {
   show(({ photos }) => {
     const cover = photos[0]!
