@@ -61,3 +61,90 @@ test('Next plays Covers first and other Photos in time order, Previous reverses 
   expect(walk(1)).toEqual(['phish-2024-04-21', 'early', 'after-midnight', 'last', 'first'])
   expect(walk(-1)).toEqual(['last', 'after-midnight', 'early', 'phish-2024-04-21', 'first'])
 })
+
+type Rgb = [number, number, number]
+const GREY: Rgb = [0.5, 0.5, 0.5]
+const DULL: Rgb = [0.6, 0.4, 0.4]
+const VIVID: Rgb = [1, 0, 0]
+
+function catalogOf(...wanted: { id: string; night: string; date: string; color: Rgb; grey?: boolean; borrowFrom?: string }[]) {
+  const catalog = sampleCatalog()
+  const night = catalog.nights[0]!
+  const photo = catalog.photos[0]!
+  catalog.nights = [...new Map(wanted.map((one) => [one.night, { ...night, id: one.night, date: one.date, coverId: one.id }])).values()]
+  catalog.photos = wanted.map(({ id, night, color, grey = color === GREY, borrowFrom }) => ({
+    ...photo,
+    id,
+    nightId: night,
+    light: { ...photo.light, colors: [color, color, color], grey, borrowFrom },
+  }))
+  return catalog
+}
+
+const lenderOf = (id: string, catalog: ReturnType<typeof sampleCatalog>) => photoOrder(catalog).find(id)!.lightFrom.id
+
+const APRIL = { night: 'april', date: '2024-04-21' }
+
+test('a colorful Photo lights the page itself', () => {
+  const catalog = catalogOf(
+    { id: 'dull', ...APRIL, color: DULL, borrowFrom: 'vivid' },
+    { id: 'vivid', ...APRIL, color: VIVID },
+  )
+  expect(photoOrder(catalog).find('dull')!.lightFrom).toBe(catalog.photos[0])
+})
+
+test('a Grey photo borrows from the most colorful Photo of its Night', () => {
+  const catalog = catalogOf(
+    { id: 'grey', ...APRIL, color: GREY },
+    { id: 'dull', ...APRIL, color: DULL },
+    { id: 'vivid', ...APRIL, color: VIVID },
+  )
+  expect(lenderOf('grey', catalog)).toBe('vivid')
+})
+
+test.each([
+  ['earlier', '2024-04-18', '2024-04-28'],
+  ['later', '2024-04-14', '2024-04-24'],
+])('with no lender in its Night, a Grey photo borrows from the nearest Night, here the %s one', (side, earlier, later) => {
+  const catalog = catalogOf(
+    { id: 'grey', ...APRIL, color: GREY },
+    { id: 'earlier', night: 'earlier', date: earlier, color: side === 'earlier' ? DULL : VIVID },
+    { id: 'later', night: 'later', date: later, color: side === 'later' ? DULL : VIVID },
+  )
+  expect(lenderOf('grey', catalog)).toBe(side)
+})
+
+test.each([
+  ['another date', '2024-04-22'],
+  ['the same date', APRIL.date],
+])('its own Night comes before a more colorful Photo of another Night on %s', (_, date) => {
+  const catalog = catalogOf(
+    { id: 'grey', ...APRIL, color: GREY },
+    { id: 'elsewhere', night: 'elsewhere', date, color: VIVID },
+    { id: 'own', ...APRIL, color: DULL },
+  )
+  expect(lenderOf('grey', catalog)).toBe('own')
+})
+
+test('a nearer Night with only Grey photos is skipped', () => {
+  const catalog = catalogOf(
+    { id: 'grey', ...APRIL, color: GREY },
+    { id: 'also-grey', night: 'near', date: '2024-04-22', color: VIVID, grey: true },
+    { id: 'far', night: 'far', date: '2023-10-21', color: DULL },
+  )
+  expect(lenderOf('grey', catalog)).toBe('far')
+})
+
+test('a lender chosen by hand wins', () => {
+  const catalog = catalogOf(
+    { id: 'grey', ...APRIL, color: GREY, borrowFrom: 'far' },
+    { id: 'vivid', ...APRIL, color: VIVID },
+    { id: 'far', night: 'far', date: '2023-10-21', color: DULL },
+  )
+  expect(lenderOf('grey', catalog)).toBe('far')
+})
+
+test('when every Photo is Grey, each lights the page itself', () => {
+  const catalog = catalogOf({ id: 'grey', ...APRIL, color: GREY }, { id: 'also-grey', ...APRIL, color: GREY })
+  expect(lenderOf('grey', catalog)).toBe('grey')
+})

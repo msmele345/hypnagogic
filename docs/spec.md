@@ -81,7 +81,7 @@ One JSON file in the repo, checked against a schema by the tests and the build.
 
 - `takenAt` is local time at the Venue, stored without a time zone.
 - A Photo's `id` is its link. It is created at first publish and never changes.
-- `borrowFrom` is chosen by the import and can be overridden by hand.
+- `borrowFrom` is set only by hand. Without it, the lender is worked out from the Catalog, because Photo ids don't exist at import and Nights can be rearranged.
 
 **Renditions** are AVIF at 768, 1600 and 2880 pixels wide, never larger than the Original, plus one 1600 pixel JPEG for older browsers and one 1200 × 630 JPEG for link previews. AVIF is used because it can keep full color detail along laser edges, where ordinary JPEG and WebP settings smear saturated red and blue. File names include a content hash, so browsers can cache them for a year.
 
@@ -97,7 +97,7 @@ One JSON file in the repo, checked against a schema by the tests and the build.
 | `views/` | Liquid light page, Room view, Night index, Still. |
 | `tools/photos/` | Import, Review sheet and publish. Never shipped to the site. |
 
-`LightStage` takes a Photo, a view (`liquid` or `room`), whether it is asleep, and a quality tier (`full`, `reduced` or `still`). It reports when it has drawn its first frame and when it has lost the GPU. Nothing else crosses that boundary.
+`LightStage` takes a Photo, the Photo its light comes from, a view (`liquid` or `room`), whether it is asleep, and a quality tier (`full`, `reduced` or `still`). It reports when it has drawn its first frame and when it has lost the GPU. Nothing else crosses that boundary.
 
 **Stack:** React 19, TypeScript, Vite, plain CSS, Zod, Vitest and Playwright, as a static site on Vercel. Azure Blob Storage holds the pictures. The title font is Climate Crisis and all other text is Familjen Grotesk, both self-hosted.
 

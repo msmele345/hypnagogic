@@ -48,3 +48,18 @@ test('two Photos sharing a link are refused', () => {
   catalog.photos.push(structuredClone(catalog.photos[0]!))
   expect(() => parseCatalog(catalog)).toThrow(/photos\[1\]\.id/)
 })
+
+test('a lender that does not exist is named', () => {
+  const catalog = sampleCatalog()
+  catalog.photos[0]!.light.borrowFrom = 'nowhere'
+  expect(() => parseCatalog(catalog)).toThrow(/photos\[0\]\.light\.borrowFrom/)
+})
+
+test.each(['itself', 'another'])('a Grey photo that borrows from a Grey photo, %s, is named', (which) => {
+  const catalog = sampleCatalog()
+  const [photo] = catalog.photos
+  photo!.light.grey = true
+  catalog.photos.push({ ...structuredClone(photo!), id: 'another' })
+  photo!.light.borrowFrom = which === 'itself' ? photo!.id : 'another'
+  expect(() => parseCatalog(catalog)).toThrow(/photos\[0\]\.light\.borrowFrom/)
+})

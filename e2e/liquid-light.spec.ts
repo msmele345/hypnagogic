@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
+import catalog from '../src/catalog/catalog.json' with { type: 'json' }
 import { mostFlashesInOneSecond, type Reading } from './flashes.ts'
 import { loaded } from './page.ts'
 
@@ -7,7 +8,7 @@ type Box = { x: number; y: number; width: number; height: number }
 type Rgb = { r: number; g: number; b: number }
 
 /** Stops the page's clock, so frames are drawn only by `play` and a slow machine changes nothing. */
-async function openLit(page: Page) {
+async function openLit(page: Page, path = '/') {
   // Browsers clear a WebGL canvas once it has been shown, and a test that reads it then sees black.
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext
@@ -17,7 +18,7 @@ async function openLit(page: Page) {
   })
   await page.clock.install({ time: 0 })
   await page.clock.pauseAt(1000)
-  await page.goto('/')
+  await page.goto(path)
   const light = page.locator('.light')
   await expect
     .poll(async () => {
@@ -107,7 +108,10 @@ const colorsIn = (data: Buffer): Rgb[] =>
   Array.from({ length: data.length / 3 }, (_, i) => ({ r: data[i * 3]!, g: data[i * 3 + 1]!, b: data[i * 3 + 2]! }))
 
 /** Replaces every Rendition with a picture made of these colors, side by side. */
-async function replacePhoto(page: Page, ...colors: Rgb[]) {
+const replacePhoto = (page: Page, ...colors: Rgb[]) => replaceRenditions(page, '**', ...colors)
+
+/** The latest replacement of a file wins. */
+async function replaceRenditions(page: Page, files: string, ...colors: Rgb[]) {
   const width = 800 / colors.length
   const body = await sharp({ create: { width: 800, height: 600, channels: 3, background: colors[0]! } })
     .composite(
@@ -119,7 +123,7 @@ async function replacePhoto(page: Page, ...colors: Rgb[]) {
     )
     .png()
     .toBuffer()
-  await page.route('https://reactblob1.blob.core.windows.net/photos/**', (route) =>
+  await page.route(`https://reactblob1.blob.core.windows.net/photos/${files}`, (route) =>
     route.fulfill({ body, contentType: 'image/png', headers: { 'Access-Control-Allow-Origin': '*' } }),
   )
 }
@@ -229,6 +233,38 @@ test('in Display P3, the light leaves the Photo in the Photo’s own color', asy
   const box = (await page.getByRole('img').boundingBox())!
   const beside = { x: Math.floor(box.x) - 2, y: Math.floor(box.y + box.height / 2), width: 1, height: 1 }
   expect(farthest(await lightIn(page, beside), photo)).toBeLessThan(8)
+})
+
+const GREY_PHOTO = catalog.photos.find(({ light }) => light.grey)!
+const GREY_FILES = `${GREY_PHOTO.renditions.jpeg.file.split('-')[0]}-*`
+
+const mostColor = (colors: Rgb[]) => highest(colors.map(({ r, g, b }) => Math.max(r, g, b) - Math.min(r, g, b)))
+
+async function inside(page: Page): Promise<Box> {
+  const { x, y, width, height } = (await page.getByRole('img').boundingBox())!
+  return { x: x + 2, y: y + 2, width: width - 4, height: height - 4 }
+}
+
+test('a Grey photo is lit by the Photo it borrows from, and keeps its own color', async ({ page }) => {
+  const grey = { r: 120, g: 120, b: 120 }
+  await replacePhoto(page, { r: 220, g: 0, b: 0 }, { r: 0, g: 0, b: 220 })
+  await replaceRenditions(page, GREY_FILES, grey)
+  await openLit(page, `/photo/${GREY_PHOTO.id}`)
+  await play(page, 1000)
+  expect(mostColor(await lightIn(page, await above(page)))).toBeGreaterThan(80)
+  const box = (await page.getByRole('img').boundingBox())!
+  const touching = { x: Math.floor(box.x) - 1, y: Math.floor(box.y + box.height / 2), width: 1, height: 1 }
+  expect(farthest(await lightIn(page, touching), grey)).toBeLessThan(8)
+  expect(mostColor(colorsIn(await pixels(page, await inside(page))))).toBeLessThanOrEqual(ROUNDING)
+})
+
+test('without WebGL2, a Grey photo is on a wash of borrowed color, and keeps its own', async ({ page }) => {
+  await replaceRenditions(page, GREY_FILES, { r: 120, g: 120, b: 120 })
+  await withoutWebGL2(page)
+  await page.goto(`/photo/${GREY_PHOTO.id}`)
+  await loaded(page)
+  expect(mostColor(colorsIn(await pixels(page, await above(page))))).toBeGreaterThan(20)
+  expect(mostColor(colorsIn(await pixels(page, await inside(page))))).toBeLessThanOrEqual(ROUNDING)
 })
 
 test('the light is drawn in Display P3, and is the same color without it', async ({ page, browser }, { project }) => {

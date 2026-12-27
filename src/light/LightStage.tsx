@@ -5,6 +5,8 @@ import { startLiquidLight } from './liquid-light.ts'
 
 export type LightStageProps = {
   photo: Photo
+  /** The Photo the light takes its color from: `photo`, or the one a Grey photo borrows from. */
+  lightFrom: Photo
   /** Room view is ticket 10. Until then, both views draw Liquid light. */
   view: 'liquid' | 'room'
   /** The melt is ticket 09. Until then, the light looks the same asleep. */
@@ -21,7 +23,7 @@ export type LightStageProps = {
  * Lights the page with a Photo. Put it in the same box as the Photo: the light pours from the edges of
  * that box and covers everything outside it. Only this folder touches WebGL (ADR 0001).
  */
-export function LightStage({ photo, quality, onFirstFrame, onLostGpu }: LightStageProps) {
+export function LightStage({ photo, lightFrom, quality, onFirstFrame, onLostGpu }: LightStageProps) {
   const box = useRef<HTMLDivElement>(null)
   const drewFirstFrame = useEffectEvent(onFirstFrame)
   const lostGpu = useEffectEvent(onLostGpu)
@@ -29,11 +31,13 @@ export function LightStage({ photo, quality, onFirstFrame, onLostGpu }: LightSta
 
   useEffect(() => {
     if (still) return
-    return startLiquidLight(box.current!, photo, {
+    return startLiquidLight(box.current!, {
+      photo,
+      lightFrom,
       onFirstFrame: () => drewFirstFrame(),
       onLostGpu: () => lostGpu(),
     })
-  }, [photo, still])
+  }, [photo, lightFrom, still])
 
   return <div ref={box} className="light-stage" aria-hidden="true" />
 }
