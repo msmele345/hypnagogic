@@ -6,7 +6,7 @@
 
 **Blocked by:** 03, 06b
 
-**Status:** ready-for-agent
+**Status:** in-review
 
 - [x] A Still button is always visible on the Photo page, works by keyboard, and tells assistive technology whether it is on.
 - [x] Still uses the layout from 06b. Its active state remains clear after focus moves away and after changing Photos, without relying on color alone.
