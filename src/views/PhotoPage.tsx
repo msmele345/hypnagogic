@@ -71,16 +71,25 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
         {changed && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
       </div>
       {previous !== current && (
-        <nav aria-label="Photos">
+        <nav className="photo-controls" aria-label="Photos">
           <button ref={previousButton} onClick={() => setWanted(previous)}>
-            <span aria-hidden="true">←</span> Previous
+            <Arrow direction="left" /> Previous
           </button>
           <button ref={nextButton} onClick={() => setWanted(next)}>
-            Next <span aria-hidden="true">→</span>
+            Next <Arrow direction="right" />
           </button>
         </nav>
       )}
     </main>
+  )
+}
+
+function Arrow({ direction }: { direction: 'left' | 'right' }) {
+  return (
+    <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none"
+      stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d={direction === 'left' ? 'M21 12H3m7-7-7 7 7 7' : 'M3 12h18m-7-7 7 7-7 7'} />
+    </svg>
   )
 }
 
@@ -94,7 +103,9 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
   const { photo, night } = entry
   const { avif, jpeg } = photo.renditions
   const width = fittedWidth(photo, '100vw - 2rem', 'max(100svh - 16rem, 55svh)')
-  const sideways = fittedWidth(photo, '55vw - 3.5rem', '100svh - 6rem')
+  // The sizes attribute can't use env(). Reserve the home bar in the layout only.
+  const sidewaysPhotoWidth = (homeBar: string) =>
+    fittedWidth(photo, '55vw - 3.5rem', `100svh - 6.5rem - ${homeBar}`)
   const [load, setLoad] = useState<'loading' | 'ready' | 'failed'>('loading')
   const [attempt, setAttempt] = useState(0)
 
@@ -116,46 +127,48 @@ function PhotoArticle({ entry, current, wanted, onReady, onRetry }: {
     <>
       <article
         hidden={!current}
-        style={{ '--photo-width': width, '--sideways-width': sideways } as CSSProperties}
+        style={{ '--photo-width': width, '--sideways-width': sidewaysPhotoWidth('env(safe-area-inset-bottom)') } as CSSProperties}
       >
-        <div className="photo">
-          <picture key={attempt}>
-            <source
-              type="image/avif"
-              srcSet={avif.map((rendition) => `${renditionUrl(rendition.file)} ${rendition.width}w`).join(', ')}
-              sizes={`(min-width: 36rem) and (max-height: 35rem) ${sideways}, ${width}`}
-            />
-            <img
-              src={renditionUrl(jpeg.file)}
-              alt={photo.description}
-              width={photo.width}
-              height={photo.height}
-              // Renditions round to whole pixels, so without this the page moves a hair when one loads.
-              style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
-              fetchPriority={current ? 'high' : 'low'}
-              onLoad={() => setLoad('ready')}
-              onError={() => setLoad('failed')}
-            />
-          </picture>
-          {/* The Photo comes first. Until the light has drawn, and if it never can, the wash shows. */}
-          {current && load === 'ready' && <PhotoLight photo={photo} />}
-        </div>
-        {current && (
-          <div className="caption">
-            <h1>{titleOf(photo, night)}</h1>
-            <p>
-              {night.venue}, {night.city}
-            </p>
-            <p>
-              <time dateTime={night.date}>{longDate(night.date)}</time>
-              {photo.takenAt && (
-                <>
-                  , <time dateTime={photo.takenAt.slice(11, 16)}>{clockTime(photo.takenAt)}</time>
-                </>
-              )}
-            </p>
+        <div className="photo-and-caption">
+          <div className="photo">
+            <picture key={attempt}>
+              <source
+                type="image/avif"
+                srcSet={avif.map((rendition) => `${renditionUrl(rendition.file)} ${rendition.width}w`).join(', ')}
+                sizes={`(min-width: 36rem) and (max-height: 35rem) ${sidewaysPhotoWidth('0px')}, ${width}`}
+              />
+              <img
+                src={renditionUrl(jpeg.file)}
+                alt={photo.description}
+                width={photo.width}
+                height={photo.height}
+                // Renditions round to whole pixels, so without this the page moves a hair when one loads.
+                style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
+                fetchPriority={current ? 'high' : 'low'}
+                onLoad={() => setLoad('ready')}
+                onError={() => setLoad('failed')}
+              />
+            </picture>
+            {/* The Photo comes first. Until the light has drawn, and if it never can, the wash shows. */}
+            {current && load === 'ready' && <PhotoLight photo={photo} />}
           </div>
-        )}
+          {current && (
+            <div className="caption">
+              <h1>{titleOf(photo, night)}</h1>
+              <p>
+                {night.venue}, {night.city}
+              </p>
+              <p>
+                <time dateTime={night.date}>{longDate(night.date)}</time>
+                {photo.takenAt && (
+                  <>
+                    , <time dateTime={photo.takenAt.slice(11, 16)}>{clockTime(photo.takenAt)}</time>
+                  </>
+                )}
+              </p>
+            </div>
+          )}
+        </div>
       </article>
       {wanted && load === 'failed' && (
         <div className="load-error" role="alert">
