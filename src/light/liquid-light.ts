@@ -15,7 +15,11 @@ const LONGEST_STEP = 0.05
 const FASTEST_PULL = 1.5
 /** Seconds for the ink to take up most of a new Photo's color. */
 const EASE_TO_NEW_COLOR = 1.2
-/** Seconds for the edge of one Photo to fade out, and for the next one's to fade in. */
+/**
+ * Seconds for the edge of one Photo to fade out, and for the next one's to fade in. An edge comes back
+ * only when no Photo has been asked for in the last `EDGE_OUT` seconds. The glow limits its own flashes,
+ * but the edge is drawn over it, and this keeps fast changes of Photo from making it flash.
+ */
 const EDGE_OUT = 0.4
 const EDGE_IN = 0.8
 
@@ -26,15 +30,15 @@ export type LiquidLight = { show(next: Shown): void; stop(): void }
 
 /**
  * Draws Liquid light in `host`. `show` pours `lightFrom`'s colors from the edges of `box`, the element
- * `photo` fills, and carries on from what was shown before. Does nothing if the browser can't draw it.
+ * `photo` fills, and carries on from what was shown before. Returns nothing if the browser can't draw it.
  */
 export function startLiquidLight(
   host: HTMLElement,
   { onFirstFrame, onLostGpu }: Pick<LightStageProps, 'onFirstFrame' | 'onLostGpu'>,
-): LiquidLight {
+): LiquidLight | undefined {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', { antialias: false, depth: false, powerPreference: 'high-performance' })
-  if (!gl) return { show: () => {}, stop: () => {} }
+  if (!gl) return
 
   const stopping = new AbortController()
   const { signal } = stopping
@@ -55,6 +59,7 @@ export function startLiquidLight(
   let latest: Shown | undefined
   const show = (next: Shown) => {
     latest = next
+    stage?.leave()
     // Only the newest request counts. A slower, earlier one is dropped.
     const overtaken = () => signal.aborted || next !== latest
     const picture = loadPhoto(next.photo)
@@ -197,6 +202,10 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   let newest: Scene
   /** The one Photo whose edge is drawn, and how strongly. It trails `newest` while the edges change over. */
   let edge: { scene: Scene; strength: number }
+  /** Another Photo has been asked for, and its light is still loading. */
+  let leaving = false
+  /** Seconds since another Photo was last asked for. */
+  let sinceAsked = Infinity
   /** 1 just after a change of Photo, falling to 0 while the ink takes up the new color. */
   let fresh = 0
 
@@ -223,7 +232,7 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   const show = (box: HTMLElement, picture: HTMLImageElement, lender: HTMLImageElement) => {
     const photo = photoTexture(gl, picture)
     const light = lender === picture ? photo : photoTexture(gl, lender)
-    const scene: Scene = { photo, light, lamps: lampsOf(light), box, at: [0, 0, 0, 0] }
+    const scene: Scene = { photo, light, lamps: lampsOf(light), box, at: edge ? newest.at : [0, 0, 0, 0] }
     measure(scene, canvas.getBoundingClientRect())
     if (edge) {
       if (newest !== edge.scene) discard(newest)
@@ -232,15 +241,22 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
       edge = { scene, strength: 1 }
     }
     newest = scene
+    leaving = false
+  }
+
+  const leave = () => {
+    leaving = true
+    sinceAsked = 0
   }
 
   const fadeEdge = (step: number) => {
-    if (edge.scene === newest) {
+    sinceAsked += step
+    if (edge.scene === newest && !leaving && sinceAsked >= EDGE_OUT) {
       edge.strength = Math.min(1, edge.strength + step / EDGE_IN)
       return
     }
-    edge.strength -= step / EDGE_OUT
-    if (edge.strength > 0) return
+    edge.strength = Math.max(0, edge.strength - step / EDGE_OUT)
+    if (edge.strength > 0 || edge.scene === newest) return
     discard(edge.scene)
     edge = { scene: newest, strength: 0 }
   }
@@ -312,7 +328,7 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     fill()
   }
 
-  return { show, draw }
+  return { leave, show, draw }
 }
 
 function program(gl: WebGL2RenderingContext, fragment: string) {

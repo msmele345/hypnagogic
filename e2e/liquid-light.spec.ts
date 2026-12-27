@@ -608,7 +608,44 @@ test('brightness never flashes while Photos change between black and white and t
     const now = await brightness(page)
     now.forEach((luminance, patch) => patches[patch]!.push({ time: (i * FRAME) / 1000, luminance }))
   }
+  const range = (readings: Reading[]) => {
+    const luminances = readings.map(({ luminance }) => luminance)
+    return highest(luminances) - Math.min(...luminances)
+  }
+  // The light did follow the Photos, so there was something that could have flashed.
+  expect(highest(patches.map(range))).toBeGreaterThan(0.1)
   expect(Math.max(...patches.map(mostFlashesInOneSecond))).toBeLessThanOrEqual(3)
+})
+
+test('the edge of the Photo never flashes, however fast Photos change', async ({ page }) => {
+  test.slow()
+  // A black edge against bright light is the most an edge can flicker.
+  const middle = await sharp({ create: { width: 720, height: 520, channels: 3, background: { r: 255, g: 255, b: 255 } } }).png().toBuffer()
+  const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 0, g: 0, b: 0 } } })
+    .composite([{ input: middle, left: 40, top: 40 }])
+    .png()
+    .toBuffer()
+  await servePicture(page, '**', photo)
+  await openLit(page)
+  await preloaded(page, '909-2024-11-09')
+  await play(page, 5000)
+  const box = (await page.getByRole('img').boundingBox())!
+  const rim = { x: Math.round(box.x + box.width * 0.3), y: Math.floor(box.y) - 3, width: Math.round(box.width * 0.4), height: 1 }
+  const points: Reading[][] = Array.from({ length: rim.width }, () => [])
+  for (let i = 0; i < 60; i++) {
+    if (i % 5 === 0) {
+      const back = i % 10 === 5
+      await page.keyboard.press(back ? 'ArrowLeft' : 'ArrowRight')
+      await titled(page, back ? 'Meduza' : '909')
+      // The light loads in real time, while the page's clock stands still.
+      await page.waitForTimeout(100)
+    }
+    await page.clock.fastForward(FRAME)
+    const now = await lightIn(page, rim)
+    now.forEach(({ r }, point) => points[point]!.push({ time: (i * FRAME) / 1000, luminance: LINEAR[r]! }))
+  }
+  expect(highest(points.map((readings) => highest(readings.map(({ luminance }) => luminance))))).toBeGreaterThan(0.1)
+  expect(Math.max(...points.map(mostFlashesInOneSecond))).toBeLessThanOrEqual(3)
 })
 
 test('text keeps a contrast of at least 4.5 to 1, even over the brightest Photo', async ({ page }) => {
@@ -620,5 +657,22 @@ test('text keeps a contrast of at least 4.5 to 1, even over the brightest Photo'
     await page.mouse.move(caption.x + caption.width * (i % 2), caption.y + caption.height * (i / 4))
     await play(page, 500)
     expect(await worstContrast(page)).toBeGreaterThanOrEqual(4.5)
+  }
+})
+
+test('text keeps its contrast through a change of Photo', async ({ page }) => {
+  test.slow()
+  await replacePhoto(page, { r: 255, g: 255, b: 255 })
+  await openLit(page, '/photo/phish-2024-04-21-2')
+  await preloaded(page, 'phish-2024-04-21-3')
+  // To a Photo of another shape, so the title moves to where the last Photo was.
+  await page.keyboard.press('ArrowRight')
+  await expect(page).toHaveURL('/photo/phish-2024-04-21-3')
+  // The melt runs on the browser's own clock, and until it ends the last title is still on the page.
+  await expect.poll(() => melting(page)).toBe(true)
+  await expect.poll(() => melting(page)).toBe(false)
+  for (let i = 0; i < 6; i++) {
+    expect(await worstContrast(page)).toBeGreaterThanOrEqual(4.5)
+    await play(page, 300)
   }
 })

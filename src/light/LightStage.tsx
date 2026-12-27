@@ -27,7 +27,7 @@ export type LightStageProps = {
  */
 export function LightStage({ photo, lightFrom, photoBox, quality, onFirstFrame, onLostGpu }: LightStageProps) {
   const host = useRef<HTMLDivElement>(null)
-  const light = useRef<LiquidLight | null>(null)
+  const light = useRef<LiquidLight | undefined>(undefined)
   const drewFirstFrame = useEffectEvent(onFirstFrame)
   const lostGpu = useEffectEvent(onLostGpu)
   const still = quality === 'still'
@@ -37,18 +37,18 @@ export function LightStage({ photo, lightFrom, photoBox, quality, onFirstFrame, 
     light.current ??= startLiquidLight(host.current!, {
       onFirstFrame: () => drewFirstFrame(),
       onLostGpu: () => {
-        light.current = null
+        light.current = undefined
         lostGpu()
       },
     })
-    light.current.show({ photo, lightFrom, box: photoBox.current! })
+    light.current?.show({ photo, lightFrom, box: photoBox.current! })
   }, [still, photo, lightFrom, photoBox])
 
   // Apart from the effect above, so that a change of Photo doesn't stop the light.
   useEffect(
     () => () => {
       light.current?.stop()
-      light.current = null
+      light.current = undefined
     },
     [still],
   )

@@ -16,6 +16,7 @@ export const LAMP_ROWS = 12
 
 const COMMON = `#version 300 es
 precision highp float;
+precision highp sampler2D;
 in vec2 uv;
 out vec4 result;
 
@@ -146,7 +147,7 @@ void main() {
   if (uFirst) { result = vec4(settled, 1); return; }
 
   vec3 ink = texture(uInk, onPage(p - current * uStep)).rgb;
-  ink = mix(settled, ink, exp(-uStep * (.32 + uFresh)));
+  ink = mix(settled, ink, exp(-uStep * (.32 + 1.8 * uFresh)));
   // The dark parts of the Photo hardly pour, so ink from the lamps crosses them and leaves the Photo.
   vec3 source = onBox(uLight, p, 1.);
   float pouring = smoothstep(.012, -.012, outside(p)) * (.15 + 5. * smoothstep(.25, .8, brightness(source)));
