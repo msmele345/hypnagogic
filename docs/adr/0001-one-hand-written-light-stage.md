@@ -4,4 +4,4 @@ Liquid light and Room view are full-screen shader effects on a flat photo, with 
 
 ## Consequences
 
-The real `<img>` stays in the page underneath the canvas. It paints first, serves screen readers and Still, and remains when WebGL2 is missing or lost.
+The real `<img>` stays in the page, with the canvas behind it in Liquid light. It paints first, serves screen readers and Still, and remains when WebGL2 is missing or lost.
