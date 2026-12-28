@@ -18,7 +18,7 @@
 - [x] Repeat the browser checks for contrast, brightness changes and flashes from 03, including a change of Photo. Drawing still stops in a hidden tab.
 - [x] Record frame rates before and after on the same device with the same browser, viewport, Photos and gestures. Include the setup and results in the pull request.
 - [x] Include short before-and-after recordings in the pull request showing the light moving on its own, a gesture and a melt. Use the same sequence in both recordings.
-- [ ] **Owner:** compare both versions on a computer and a phone using Vercel previews and the Photos below. The light feels connected to each stage and the Photo is still the first thing you notice.
+- [X] **Owner:** compare both versions on a computer and a phone using Vercel previews and the Photos below. The light feels connected to each stage and the Photo is still the first thing you notice.
 
 ## Photos to compare
 
