@@ -97,7 +97,7 @@ One JSON file in the repo, checked against a schema by the tests and the build.
 | `views/` | Liquid light page, Room view, Night index, Still. |
 | `tools/photos/` | Import, Review sheet and publish. Never shipped to the site. |
 
-`LightStage` takes a Photo, the Photo its light comes from, a view (`liquid` or `room`), whether it is asleep, and a quality tier (`full`, `reduced` or `still`). It reports when it has drawn its first frame and when it has lost the GPU. Nothing else crosses that boundary.
+`LightStage` takes a Photo, the Photo its light comes from, the element the Photo fills, a view (`liquid` or `room`), whether it is asleep, and a quality tier (`full`, `reduced` or `still`). It reports when it has drawn its first frame and when it has lost the GPU. Nothing else crosses that boundary.
 
 **Stack:** React 19, TypeScript, Vite, plain CSS, Zod, Vitest and Playwright, as a static site on Vercel. Azure Blob Storage holds the pictures. The title font is Climate Crisis and all other text is Familjen Grotesk, both self-hosted.
 

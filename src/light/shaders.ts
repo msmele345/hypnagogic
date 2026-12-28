@@ -10,8 +10,13 @@ void main() {
   gl_Position = vec4(uv * 2. - 1., 0, 1);
 }`
 
+/** The grid that a Photo's light is measured on. */
+export const LAMP_COLUMNS = 12
+export const LAMP_ROWS = 12
+
 const COMMON = `#version 300 es
 precision highp float;
+precision highp sampler2D;
 in vec2 uv;
 out vec4 result;
 
@@ -48,12 +53,16 @@ vec2 swirl(vec2 p) {
   return vec2(clouds(p + vec2(0, e)) - clouds(p - vec2(0, e)), clouds(p - vec2(e, 0)) - clouds(p + vec2(e, 0))) / (2. * e);
 }
 float luminance(vec3 c) { return dot(c, vec3(.229, .692, .079)); }
+// How bright a color looks. White beams stand out from colored haze, and a pure red laser still counts.
+float brightness(vec3 c) { return .5 * luminance(c) + .5 * max(c.r, max(c.g, c.b)); }
 vec3 saturate(vec3 c, float amount) { return max(mix(vec3(luminance(c)), c, amount), 0.); }
 // Between screen values and linear light, by the curve that sRGB and Display P3 share.
 vec3 toLinear(vec3 c) { return mix(pow((c + .055) / 1.055, vec3(2.4)), c / 12.92, lessThanEqual(c, vec3(.04045))); }
 vec3 toScreen(vec3 c) { return mix(1.055 * pow(c, vec3(1. / 2.4)) - .055, c * 12.92, lessThanEqual(c, vec3(.0031308))); }
 
 vec2 place() { return vec2(uv.x * uAspect, 1. - uv.y); }
+// Where to read a layer that covers the page.
+vec2 onPage(vec2 p) { return vec2(p.x / uAspect, 1. - p.y); }
 // How far outside the Photo a position is. Negative inside.
 float outside(vec2 p) {
   vec2 q = abs(p - uBox.xy - uBox.zw * .5) - uBox.zw * .5;
@@ -63,30 +72,86 @@ float outside(vec2 p) {
 vec3 onBox(sampler2D picture, vec2 p, float blur) { return textureLod(picture, (p - uBox.xy) / uBox.zw, blur).rgb; }
 `
 
-/** Moves the ink one step: out from the Photo, along the swirls, and after the pointer. */
-export const INK = `${COMMON}
-uniform sampler2D uInk;
+/** Measures how much light each part of the Photo gives. Drawn once for each Photo. */
+export const LAMPS = `${COMMON}
+void main() {
+  vec2 cell = 1. / vec2(${LAMP_COLUMNS}, ${LAMP_ROWS});
+  float light = 0.;
+  for (int i = 0; i < 64; i++) {
+    vec2 at = (floor(gl_FragCoord.xy) + (vec2(i % 8, i / 8) + .5) / 8.) * cell;
+    // The power leaves almost nothing of the haze, so the lamps and beams lead.
+    light += pow(brightness(textureLod(uLight, at, 2.).rgb), 4.) / 64.;
+  }
+  result = vec4(light, 0, 0, 1);
+}`
+
+/** Works out the currents: away from the lamps, in swirls, and after the pointer. */
+export const CURRENT = `${COMMON}
+uniform sampler2D uCurrent;
+uniform sampler2D uLamps;
 uniform vec2 uPointer;
 uniform vec2 uPull;      // how fast the pointer is moving
 
 void main() {
   vec2 p = place();
-  vec2 drift = swirl(p * 1.35 + vec2(uTime * .035, uTime * .05));
-  // The light, out of focus and reflected across the page. The ink starts as this and slowly
-  // settles back to it, so no part of the page goes black.
-  vec3 settled = saturate(onBox(uLight, p + drift * .1, 5.), 1.55) * .8;
+  vec2 away = vec2(0);
+  float near = 0., all = 0.;
+  const ivec2 GRID = ivec2(${LAMP_COLUMNS}, ${LAMP_ROWS});
+  for (int i = 0; i < GRID.x * GRID.y; i++) {
+    ivec2 cell = ivec2(i % GRID.x, i / GRID.x);
+    float light = texelFetch(uLamps, cell, 0).r;
+    vec2 from = p - uBox.xy - (vec2(cell) + .5) / vec2(GRID) * uBox.zw;
+    float far = dot(from, from);
+    away += light * from / (far + .012);
+    near += light * .05 / (far + .05);
+    all += light;
+  }
+  // Shares of the Photo's own light, so a dark Photo's lamps count as much as a bright one's.
+  away /= max(all, 1e-5);
+  near /= max(all, 1e-5);
+
+  // Everything moves faster near the lamps. Gusts and two sizes of swirl vary it across the page.
+  float gust = .35 + 1.3 * noise(p * 1.9 - away * .15 + vec2(uTime * .07, -uTime * .05));
+  float fine = smoothstep(.35, .65, noise(p * .8 + 9. + uTime * .03));
+  vec2 current = away * (.012 + .07 * near) * gust;
+  current += swirl(p * 1.35 + vec2(uTime * .035, uTime * .05)) * (.03 + .26 * near) * (1. - .5 * fine);
+  current += swirl(p * 3.4 - uTime * .05) * (.008 + .12 * near) * fine;
+  if (uFirst) { result = vec4(current, 0, 1); return; }
+
+  // A stir is carried along by its own movement while it settles back into the current.
+  vec2 before = texture(uCurrent, uv).xy;
+  before = texture(uCurrent, onPage(p - before * uStep)).xy;
+  current = mix(current, before, exp(-uStep * 1.4));
+  vec2 off = p - uPointer;
+  float pull = length(uPull), reach = exp(-dot(off, off) * 40.) * min(1., pull * 2.);
+  current = mix(current, uPull * .9 + vec2(-off.y, off.x) * pull * 1.5, reach * (1. - exp(-uStep * 14.)));
+  result = vec4(current, 0, 1);
+}`
+
+/** Moves the ink one step along the currents. It pours from the bright parts of the Photo. */
+export const INK = `${COMMON}
+uniform sampler2D uInk;
+uniform sampler2D uCurrent;
+uniform float uFresh;    // 1 just after a change of Photo, falling to 0
+
+void main() {
+  vec2 p = place();
+  vec2 current = texture(uCurrent, uv).xy;
+  // The light at the Photo's edges, out of focus and reflected a little way out. The ink starts as
+  // this and slowly settles back to it. Four readings hide the blocks of so small a copy.
+  vec2 q = p + current * 1.5, edge = clamp(q, uBox.xy, uBox.xy + uBox.zw);
+  vec2 back = edge - (q - edge) * .35, apart = uBox.zw * .03;
+  vec3 settled = vec3(0);
+  for (int i = 0; i < 4; i++) settled += onBox(uLight, back + apart * vec2(i % 2 * 2 - 1, i / 2 * 2 - 1), 5.) / 4.;
+  settled = saturate(settled, 1.55) * .8;
   if (uFirst) { result = vec4(settled, 1); return; }
 
-  float d = outside(p);
-  vec2 flow = drift * .085 + swirl(p * 3.4 - uTime * .05) * .022;
-  flow += normalize(p - uBox.xy - uBox.zw * .5 + 1e-4) * .075 * smoothstep(-.12, .1, d);
-  vec2 away = p - uPointer;
-  flow += (uPull + vec2(-away.y, away.x) * length(uPull)) * .9 * exp(-dot(away, away) * 26.);
-
-  vec2 from = p - flow * uStep;
-  vec3 ink = mix(settled, texture(uInk, vec2(from.x / uAspect, 1. - from.y)).rgb, exp(-uStep * .13));
-  float pouring = smoothstep(.012, -.012, d);
-  ink = mix(ink, saturate(onBox(uLight, p, 0.), 1.55) * 1.25, pouring * (1. - exp(-uStep * 5.)));
+  vec3 ink = texture(uInk, onPage(p - current * uStep)).rgb;
+  ink = mix(settled, ink, exp(-uStep * (.32 + 1.8 * uFresh)));
+  // The dark parts of the Photo hardly pour, so ink from the lamps crosses them and leaves the Photo.
+  vec3 source = onBox(uLight, p, 1.);
+  float pouring = smoothstep(.012, -.012, outside(p)) * (.15 + 5. * smoothstep(.25, .8, brightness(source)));
+  ink = mix(ink, saturate(source, 1.55) * 1.25, 1. - exp(-uStep * pouring * (1. - .8 * uFresh)));
   result = vec4(min(ink, 3.), 1);
 }`
 
@@ -118,27 +183,25 @@ void main() {
   result = vec4(uFirst ? glow : mix(before, glow, min(1., FASTEST * uStep / max(most, 1e-5))), 1);
 }`
 
-/** Puts the light on the page. The Photo itself is left clear, so the real picture shows through. */
+/** Puts the light on the page, behind the Photo. */
 export const PAGE = `${COMMON}
 uniform sampler2D uGlow;
-uniform float uPixel;    // the size of one pixel
+uniform float uEdge;     // how strongly the Photo's edge is drawn
 
 void main() {
   vec2 p = place();
   float d = outside(p);
-  if (d < -2. * uPixel) { result = vec4(0); return; }
-
   vec3 color = toScreen(texture(uGlow, uv).rgb);
   const float REACH = .035;
-  if (d < REACH) {
+  if (abs(d) < REACH) {
     // The Photo's edge is drawn out into the ink instead of ending in a line.
     float torn = d / REACH / (.35 + .65 * clouds(p * 9. + uTime * .12));
     vec2 nearest = clamp(p + swirl(p * 4. + uTime * .06) * max(d, 0.) * .5, uBox.xy, uBox.xy + uBox.zw);
     vec3 edge = onBox(uPhoto, nearest, clamp(torn, 0., 1.) * 3.);
-    color = mix(edge, color, smoothstep(0., 1., torn));
+    // Well inside the Photo only the glow is drawn. It shows while the Photo melts.
+    float inward = smoothstep(-REACH, -REACH * .5, d);
+    color = mix(color, edge, uEdge * inward * (1. - smoothstep(0., 1., torn)));
   }
   color += (hash(gl_FragCoord.xy) - .5) / 255.;
-  // The Photo can end partway through a pixel, where the wash would show as a faint line. Lap over it.
-  float cover = smoothstep(-2. * uPixel, -uPixel, d);
-  result = vec4(max(color, 0.) * cover, cover);
+  result = vec4(max(color, 0.), 1);
 }`

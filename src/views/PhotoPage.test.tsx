@@ -181,14 +181,22 @@ test('a single polite announcement changes even when consecutive Photos have the
   expect(announcement.firstChild).not.toBe(first)
 })
 
-test('returning to a preloaded Photo waits for its new light to draw', () => {
+test('the light carries on through a change of Photo', () => {
   showPhotos()
+  const light = screen.getByTestId('light')
+  const visible = () => getComputedStyle(light.parentElement!).opacity
   fireEvent.click(screen.getByText('first frame'))
   fireEvent.load(screen.getByAltText('Red lasers.'))
+
   fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(screen.getByTestId('light')).toBe(light)
+  expect(visible()).toBe('1')
+  expect(light.dataset.inputs).toBe('second liquid awake full')
+
   fireEvent.keyDown(window, { key: 'ArrowLeft' })
-  expect(screen.getByRole('heading').textContent).toBe('Phish')
-  expect(getComputedStyle(screen.getByTestId('light').parentElement!).opacity).toBe('0')
+  expect(screen.getByTestId('light')).toBe(light)
+  expect(visible()).toBe('1')
+  expect(light.dataset.inputs).toBe('phish-2024-04-21 liquid awake full')
 })
 
 test('Still is always visible, stops and resumes the light, changes its symbol, and stays on across Photos', () => {
