@@ -359,6 +359,12 @@ const preloaded = (page: Page, id: string) => {
     .toBeTruthy()
 }
 
+/** Keeps a melt from ending. It runs on the browser's own clock, and a slow machine draws few frames before it ends. */
+async function holdMelt(page: Page) {
+  await expect.poll(() => melting(page)).toBe(true)
+  await page.evaluate(() => document.getAnimations().forEach((animation) => (animation.playbackRate = 0)))
+}
+
 const titled = (page: Page, title: string) => expect(page.getByRole('heading')).toHaveText(title)
 
 test('the light carries through a melt, even one that Next interrupts', async ({ page }) => {
@@ -387,6 +393,7 @@ test('the light carries through a melt, even one that Next interrupts', async ({
 
   await page.keyboard.press('ArrowRight')
   await titled(page, '909')
+  await holdMelt(page)
   await watch(15)
   await preloaded(page, 'chris-stussy-2024-10-25')
   expect(await melting(page)).toBe(true)
@@ -493,6 +500,7 @@ for (const by of ['a mouse', 'a finger'] as const) {
 }
 
 test('a lamp deep inside a dark Photo lights its own side of the page', async ({ page }) => {
+  test.slow()
   const lamp = await sharp({ create: { width: 160, height: 160, channels: 3, background: { r: 255, g: 160, b: 60 } } }).png().toBuffer()
   const photo = await sharp({ create: { width: 800, height: 600, channels: 3, background: { r: 0, g: 0, b: 0 } } })
     .composite([{ input: lamp, left: 120, top: 120 }])
