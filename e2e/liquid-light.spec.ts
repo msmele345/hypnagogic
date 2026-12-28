@@ -520,7 +520,8 @@ test('a lamp deep inside a dark Photo lights its own side of the page', async ({
 })
 
 test('a stir travels on after the pointer stops, then settles', async ({ page, browser }, { project }) => {
-  test.slow()
+  // Draws two large pages, which takes a machine without a GPU about 90 seconds.
+  test.setTimeout(180_000)
   const context = await browser.newContext(project.use)
   const untouched = await context.newPage()
   const [dark, bright] = [{ r: 0, g: 0, b: 60 }, { r: 255, g: 60, b: 60 }]
