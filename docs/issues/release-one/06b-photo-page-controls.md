@@ -35,7 +35,7 @@ With all six actions, separate the three pairs with fine rules. Use 15 px Familj
 | --- | --- |
 | Hover, press, focus | Hover adds a faint white fill. Press turns the button white with black type. Keyboard focus adds a white ring backed by black, visible even while pressing. |
 | 08 · Still | Keep Still in both views. Replace the pause bars with a check and underline Still while on. Set `aria-pressed`. Keep the mark after focus or the Photo changes. |
-| 09 · Sleep and wake | Fade the other symbols and words to a quarter opacity as the title melts. Keep Still and the Room view exit at full strength. The first input only wakes the page. Restore all controls in place within 0.5 seconds. Keyboard focus, an open Night index, a hidden tab and Still prevent Sleep. |
+| 09 · Sleep and wake | Fade the other symbols and words to a quarter opacity as the title melts. Keep Still and the Room view exit at full strength. The first input only wakes the page, except a press from assistive technology, which also works. Restore all controls in place within 0.5 seconds. Keyboard focus, an open Night index, a hidden tab and Still prevent Sleep. |
 | 10 · Room view | Keep the strip in the same place. Replace the outward corners with inward corners and “Exit” (accessible name “Exit Room view”). That button, F or Escape returns to the same Photo and restores focus. |
 | 11 · Night index | Use a link. Carry the type, spacing and two-tone focus ring through to the Night index. |
 | 12 · Share | Use the device share menu when available. After a successful copy, show “Link copied” above the strip and announce it without moving focus or resizing the strip. |

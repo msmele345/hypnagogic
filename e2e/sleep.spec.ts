@@ -134,6 +134,15 @@ test('the click, tap, swipe or key that wakes the page does nothing else', async
   await expect(title(page)).toHaveText('Chris Stussy')
 })
 
+test('a press from assistive technology wakes the page and works', async ({ page }) => {
+  await open(page)
+  await fallAsleep(page)
+  // Sends the click alone, with no pointer or key before it.
+  await button(page, 'Next').evaluate((next: HTMLButtonElement) => next.click())
+  await expect(asleep(page)).toHaveCount(0)
+  await expect(title(page)).toHaveText('909')
+})
+
 test('Drift moves in the order of Next without Back entries, and waking stops its melt on the Photo it shows', async ({ page }) => {
   await open(page)
   const length = await page.evaluate(() => history.length)

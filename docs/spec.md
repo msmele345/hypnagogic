@@ -29,7 +29,7 @@ Hypnagogic opens on one photo, and that photo lights the page. Its own colors po
 **Sleep and Still**
 
 9. After 20 seconds without input, the Photo and title melt over a few seconds. Every 12 seconds after that, the page Drifts to the next Photo, without adding to the browser's Back history. The light keeps flowing through Sleep, Drift and waking.
-10. Any input wakes the page within half a second, on the Photo it is showing. That first input only wakes the page.
+10. Any input wakes the page within half a second, on the Photo it is showing. That first input only wakes the page, except that a button pressed through assistive technology also does what it says.
 11. The page never sleeps while the Night index is open, while a control is showing its keyboard focus ring, or while its tab is hidden. A button that was only clicked or tapped doesn't keep it awake.
 12. Still stops all motion immediately, even during a melt, and prevents Sleep. Changing Photos in Still is an immediate swap. The choice is remembered. A device set to reduce motion starts in Still.
 

@@ -22,15 +22,22 @@ const SCROLL_GAP = 200
 /** Whether this event starts something new. The rest carry on with a press, swipe, scroll or held key. */
 function startsInput(event: Event, sinceWheel: number): boolean {
   if (event instanceof WheelEvent) return sinceWheel > SCROLL_GAP
-  // A click that counts no presses comes from assistive technology, with no pointer events before it.
-  if (event.type === 'click') return (event as MouseEvent).detail === 0
   if (event instanceof KeyboardEvent) return event.type === 'keydown' && !event.repeat
   if (!(event instanceof PointerEvent)) return false
   if (event.type === 'pointerdown') return event.isPrimary
   return event.type === 'pointermove' && event.buttons === 0
 }
 
-/** Tells `sleep` about all input, and keeps the whole of the one that wakes the page from doing anything else. */
+/**
+ * A click that counts no presses, as assistive technology sends. It has no pointer events before it, and was
+ * aimed at a control by name, by someone who may not know that the page is asleep.
+ */
+const isAssistivePress = (event: Event) => event.type === 'click' && (event as MouseEvent).detail === 0
+
+/**
+ * Tells `sleep` about all input, and keeps the whole of the one that wakes the page from doing anything else.
+ * An assistive press still works.
+ */
 function followInput(sleep: Sleep, signal: AbortSignal) {
   /** What woke the page is still going on, such as a tap whose click is yet to come. */
   let waking = false
@@ -47,7 +54,8 @@ function followInput(sleep: Sleep, signal: AbortSignal) {
     }
     const starts = startsInput(event, event.timeStamp - lastWheel)
     if (event.type === 'wheel') lastWheel = event.timeStamp
-    waking = sleep.input() || (waking && !starts)
+    const woke = sleep.input()
+    waking = !isAssistivePress(event) && (woke || (waking && !starts))
     if (!waking) return
     event.stopImmediatePropagation()
     // The page has no shortcuts with these keys, but the browser does.

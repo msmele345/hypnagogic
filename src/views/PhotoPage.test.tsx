@@ -581,9 +581,10 @@ const gestures = {
     fireEvent.keyDown(target, { key: 'ArrowRight' })
     fireEvent.keyUp(target, { key: 'ArrowRight' })
   },
-  // Assistive technology can press a button without a pointer or a key.
-  press: (target: Element) => fireEvent.click(target),
 }
+
+/** Assistive technology can press a button without a pointer or a key. */
+const press = (target: Element) => fireEvent.click(target)
 
 for (const [name, gesture] of Object.entries(gestures)) {
   test(`a ${name} that wakes the page does nothing else, and the next one works`, async () => {
@@ -686,10 +687,39 @@ for (const [name, wake] of [
     fireEvent.load(screen.getByAltText('Red lasers.'))
     wake()
     expect(asleep()).toBe(false)
-    gestures.press(screen.getByRole('button', { name: 'Next' }))
+    press(screen.getByRole('button', { name: 'Next' }))
     expect(title()).toBe('Second')
   })
 }
+
+test('a press from assistive technology wakes the page and works', async () => {
+  await showAsleep()
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  press(screen.getByRole('button', { name: 'Next' }))
+  expect(asleep()).toBe(false)
+  expect(title()).toBe('Second')
+  await seconds(20)
+  press(screen.getByRole('button', { name: 'Still' }))
+  expect(asleep()).toBe(false)
+  expect(screen.getByRole('button', { name: 'Still' }).getAttribute('aria-pressed')).toBe('true')
+})
+
+test('a press from assistive technology during Drift moves on from the Photo it is showing', async () => {
+  const viewTransition = stubViewTransition()
+  try {
+    await showAsleep()
+    fireEvent.load(screen.getByAltText('Red lasers.'))
+    await seconds(12)
+    await viewTransition.flush()
+    expect(title()).toBe('Second')
+    press(screen.getByRole('button', { name: 'Previous' }))
+    await viewTransition.flush()
+    expect(asleep()).toBe(false)
+    expect(title()).toBe('Phish')
+  } finally {
+    viewTransition.restore()
+  }
+})
 
 test('waking just as Drift starts a melt keeps the Photo, even before the page has caught up', async () => {
   const viewTransition = stubViewTransition()
