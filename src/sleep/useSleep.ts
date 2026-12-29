@@ -8,16 +8,22 @@ const pageClock: Clock = {
   },
 }
 
-/** Every event a mouse, finger, pen or key can send, so none of what woke the page gets through. */
+/** The events that make up every press, swipe, scroll and key, so none of what woke the page gets through. */
 const INPUTS = [
   'pointermove', 'pointerdown', 'pointerup', 'pointercancel',
   'touchstart', 'touchmove', 'touchend', 'touchcancel',
-  'mousedown', 'mousemove', 'mouseup', 'click', 'contextmenu', 'wheel',
+  'mousedown', 'mouseup', 'click', 'auxclick', 'contextmenu', 'wheel',
   'keydown', 'keyup',
 ] as const
 
-/** Whether this event starts something new. The rest carry on with a press, swipe or held key. */
-function startsInput(event: Event): boolean {
+/** Milliseconds without a wheel event before the next one is a new scroll. A trackpad sends them for a while. */
+const SCROLL_GAP = 200
+
+/** Whether this event starts something new. The rest carry on with a press, swipe, scroll or held key. */
+function startsInput(event: Event, sinceWheel: number): boolean {
+  if (event instanceof WheelEvent) return sinceWheel > SCROLL_GAP
+  // A click that counts no presses comes from assistive technology, with no pointer events before it.
+  if (event.type === 'click') return (event as MouseEvent).detail === 0
   if (event instanceof KeyboardEvent) return event.type === 'keydown' && !event.repeat
   if (!(event instanceof PointerEvent)) return false
   if (event.type === 'pointerdown') return event.isPrimary
@@ -29,6 +35,7 @@ function followInput(sleep: Sleep, signal: AbortSignal) {
   /** What woke the page is still going on, such as a tap whose click is yet to come. */
   let waking = false
   let last = ''
+  let lastWheel = -Infinity
 
   const follow = (event: MouseEvent | TouchEvent | KeyboardEvent) => {
     if (event.type === 'pointermove') {
@@ -38,13 +45,14 @@ function followInput(sleep: Sleep, signal: AbortSignal) {
       if (at === last) return
       last = at
     }
-    const woke = sleep.input()
-    waking = woke || (waking && !startsInput(event))
+    const starts = startsInput(event, event.timeStamp - lastWheel)
+    if (event.type === 'wheel') lastWheel = event.timeStamp
+    waking = sleep.input() || (waking && !starts)
     if (!waking) return
     event.stopImmediatePropagation()
     // The page has no shortcuts with these keys, but the browser does.
     if (!event.ctrlKey && !event.metaKey && !event.altKey) event.preventDefault()
-    // These are always the last of their kind.
+    // Nothing follows these that the page would act on.
     if (event.type === 'click' || event.type === 'keyup') waking = false
   }
   for (const type of INPUTS) window.addEventListener(type, follow, { capture: true, passive: false, signal })
@@ -56,7 +64,7 @@ const focusRing = () => document.querySelector(':focus-visible') !== null
 /** Whether the page is asleep. It never is in Still, with a keyboard focus ring showing or in a hidden tab. */
 export function useSleep({ still, shown, onDrift, onWake }: {
   still: boolean
-  /** What is on the page. A change starts its time over. */
+  /** What is on the page. During Drift, a change starts its time. */
   shown: unknown
   /** Time to show the next Photo. */
   onDrift: () => void

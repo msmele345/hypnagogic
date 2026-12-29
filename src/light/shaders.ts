@@ -215,7 +215,7 @@ void main() {
     float torn = d / REACH / (.35 + .65 * clouds(p * 9. + uTime * .12));
     vec2 nearest = clamp(p + swirl(p * 4. + uTime * .06) * max(d, 0.) * .5, uBox.xy, uBox.xy + uBox.zw);
     vec3 edge = onBox(uPhoto, nearest, clamp(torn, 0., 1.) * 3.);
-    // Well inside the Photo only the glow is drawn. It shows while the Photo melts.
+    // Well inside the Photo there is no edge, so what is drawn above shows as one Photo melts into the next.
     float inward = smoothstep(-REACH, -REACH * .5, d);
     color = mix(color, edge, uEdge * (1. - uMelt) * inward * (1. - smoothstep(0., 1., torn)));
   }

@@ -93,6 +93,11 @@ export function startLiquidLight(
   return { show, sleep: (value) => { asleep = value }, stop }
 }
 
+/** Resolves once the browser has the pictures this Photo's light needs, or can't get them. */
+export async function loadLight(photo: Photo, lightFrom: Photo): Promise<void> {
+  await Promise.allSettled([...new Set([photo, lightFrom])].map(loadPhoto))
+}
+
 /** The smallest Rendition is plenty for light. */
 async function loadPhoto({ renditions: { avif, jpeg } }: Photo): Promise<HTMLImageElement> {
   const smallest = avif.reduce((least, other) => (other.width < least.width ? other : least))

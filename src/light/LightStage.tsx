@@ -3,6 +3,8 @@ import type { Photo } from '../catalog/parse.ts'
 import './LightStage.css'
 import { startLiquidLight, type LiquidLight } from './liquid-light.ts'
 
+export { loadLight } from './liquid-light.ts'
+
 export type LightStageProps = {
   photo: Photo
   /** The Photo the light takes its color from: `photo`, or the one a Grey photo borrows from. */

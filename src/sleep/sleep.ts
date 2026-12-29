@@ -9,7 +9,7 @@ export type Clock = {
 }
 
 export type Sleep = {
-  /** The visitor did something. Returns whether it woke the page, and so should do nothing else. */
+  /** The visitor did something, or Sleep can't carry on. Returns whether it woke the page, and so should do nothing else. */
   input(): boolean
   /** Another Photo is on the page. During Drift, its time starts now. */
   shown(): void

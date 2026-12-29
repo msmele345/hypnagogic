@@ -152,23 +152,29 @@ test('Drift moves in the order of Next without Back entries, and waking stops it
   expect(await page.evaluate(() => history.length)).toBe(length)
 })
 
-test('Drift waits for a Photo that is still loading', async ({ page }) => {
-  const files = catalog.photos.find(({ id }) => id === '909-2024-11-09')!.renditions.avif.map(({ file }) => file)
-  let arrive = () => {}
-  const held = new Promise<void>((resolve) => (arrive = resolve))
-  await page.route(`${RENDITION_CONTAINER}**`, async (route) => {
-    if (files.some((file) => route.request().url().endsWith(file))) await held
-    await route.continue()
+for (const what of ['Photo', 'light'] as const) {
+  test(`Drift waits while the next Photo’s ${what === 'Photo' ? 'picture' : 'light'} is still loading`, async ({ page }) => {
+    const files = catalog.photos.find(({ id }) => id === '909-2024-11-09')!.renditions.avif.map(({ file }) => file)
+    let arrive = () => {}
+    const held = new Promise<void>((resolve) => (arrive = resolve))
+    await page.route(`${RENDITION_CONTAINER}**`, async (route) => {
+      // Only the light asks for a picture it can read, which is a request that names its origin.
+      const forLight = route.request().headers().origin !== undefined
+      if (files.some((file) => route.request().url().endsWith(file)) && forLight === (what === 'light')) await held
+      await route.continue()
+    })
+    await page.clock.install()
+    await page.goto('/')
+    await loaded(page)
+    if (what === 'light') await preloaded(page, '909-2024-11-09')
+    await fallAsleep(page)
+    await page.clock.fastForward(12_000)
+    await page.waitForTimeout(500)
+    await expect(title(page)).toHaveText('Meduza')
+    await expect(page).toHaveURL('/')
+    await expect(asleep(page)).toHaveCount(1)
+    arrive()
+    await expect(title(page)).toHaveText('909')
+    await expect(asleep(page)).toHaveCount(1)
   })
-  await page.clock.install()
-  await page.goto('/')
-  await loaded(page)
-  await fallAsleep(page)
-  await page.clock.fastForward(12_000)
-  await page.waitForTimeout(500)
-  await expect(title(page)).toHaveText('Meduza')
-  await expect(asleep(page)).toHaveCount(1)
-  arrive()
-  await expect(title(page)).toHaveText('909')
-  await expect(asleep(page)).toHaveCount(1)
-})
+}
