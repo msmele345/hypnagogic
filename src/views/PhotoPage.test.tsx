@@ -10,6 +10,7 @@ afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
+  vi.useRealTimers()
   try {
     localStorage.clear()
   } catch {
@@ -420,6 +421,251 @@ test('turning Still off on a reduced-motion device resumes melts', async () => {
     await viewTransition.flush()
     expect(screen.getByRole('heading').textContent).toBe('Second')
     expect(viewTransition.startViewTransition).toHaveBeenCalledTimes(1)
+  } finally {
+    viewTransition.restore()
+  }
+})
+
+const seconds = (count: number) => act(() => vi.advanceTimersByTime(count * 1000))
+const asleep = () => screen.getByTestId('light').dataset.inputs!.includes('asleep')
+const title = () => screen.getByRole('heading').textContent
+
+/** The four Photos of `showPhotos`, asleep. The first Drift is 12 seconds away. */
+function showAsleep() {
+  vi.useFakeTimers()
+  showPhotos()
+  seconds(20)
+  expect(asleep()).toBe(true)
+}
+
+test('an untouched page falls asleep after 20 seconds, and any input wakes it', () => {
+  vi.useFakeTimers()
+  showPhotos()
+  seconds(19)
+  expect(asleep()).toBe(false)
+  seconds(1)
+  expect(asleep()).toBe(true)
+  fireEvent.pointerMove(window)
+  expect(asleep()).toBe(false)
+  seconds(19)
+  expect(asleep()).toBe(false)
+  seconds(1)
+  expect(asleep()).toBe(true)
+})
+
+test('Drift follows the order of Next, and keeps the address up to date without adding Back entries', () => {
+  const { length } = history
+  showAsleep()
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  seconds(12)
+  expect([title(), location.pathname]).toEqual(['Second', '/photo/second'])
+  fireEvent.load(screen.getByAltText('Green lasers.'))
+  seconds(12)
+  expect([title(), location.pathname]).toEqual(['Third', '/photo/third'])
+  fireEvent.keyDown(window, { key: 'a' })
+  expect(asleep()).toBe(false)
+  expect([title(), location.pathname]).toEqual(['Third', '/photo/third'])
+  expect(history.length).toBe(length)
+})
+
+function hideTab(hidden: boolean) {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(hidden)
+  fireEvent(document, new Event('visibilitychange'))
+}
+
+test('never falls asleep in Still, and Still turned on by the device wakes the page', () => {
+  const reduceMotion = stubReducedMotion(false)
+  showAsleep()
+  reduceMotion(true)
+  expect(asleep()).toBe(false)
+  seconds(120)
+  expect(asleep()).toBe(false)
+  reduceMotion(false)
+  seconds(20)
+  expect(asleep()).toBe(true)
+})
+
+test('never falls asleep while a control shows its keyboard focus ring', () => {
+  vi.useFakeTimers()
+  showPhotos()
+  const next = screen.getByRole('button', { name: 'Next' })
+  act(() => next.focus())
+  expect(next.matches(':focus-visible')).toBe(true)
+  seconds(120)
+  expect(asleep()).toBe(false)
+  act(() => next.blur())
+  seconds(20)
+  expect(asleep()).toBe(true)
+})
+
+test('a focus ring that comes back while the page is asleep wakes it', () => {
+  showAsleep()
+  act(() => screen.getByRole('button', { name: 'Next' }).focus())
+  expect(asleep()).toBe(false)
+})
+
+test('never sleeps while its tab is hidden, and has 20 seconds from when it is shown again', () => {
+  showAsleep()
+  hideTab(true)
+  expect(asleep()).toBe(false)
+  seconds(130)
+  expect(asleep()).toBe(false)
+  hideTab(false)
+  seconds(19)
+  expect(asleep()).toBe(false)
+  seconds(1)
+  expect(asleep()).toBe(true)
+})
+
+test('leaving the page ends Sleep', () => {
+  showAsleep()
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  cleanup()
+  seconds(60)
+  expect(location.pathname).toBe('/')
+})
+
+test('Drift waits for a Photo that has not loaded, and waking forgets it', () => {
+  showAsleep()
+  seconds(30)
+  expect(title()).toBe('Phish')
+  fireEvent.keyDown(window, { key: 'a' })
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  expect(title()).toBe('Phish')
+  seconds(20 + 12)
+  expect(title()).toBe('Second')
+})
+
+test('a Photo that failed to load is not mentioned during Sleep', () => {
+  showAsleep()
+  fireEvent.error(screen.getByAltText('Red lasers.'))
+  seconds(30)
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.keyDown(window, { key: 'a' })
+  expect(screen.queryByRole('alert')).toBeNull()
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  expect(screen.getByRole('alert')).toBeTruthy()
+})
+
+/** The events browsers send, in their order. */
+const gestures = {
+  click(target: Element) {
+    fireEvent.pointerDown(target, { isPrimary: true, buttons: 1 })
+    fireEvent.mouseDown(target)
+    fireEvent.pointerUp(target, { isPrimary: true })
+    fireEvent.mouseUp(target)
+    fireEvent.click(target)
+  },
+  tap(target: Element) {
+    const touch = { identifier: 1, clientX: 180, clientY: 180 }
+    fireEvent.pointerDown(target, { isPrimary: true, buttons: 1, pointerType: 'touch' })
+    fireEvent.touchStart(target, { touches: [touch], changedTouches: [touch] })
+    fireEvent.pointerUp(target, { isPrimary: true, pointerType: 'touch' })
+    fireEvent.touchEnd(target, { touches: [], changedTouches: [touch] })
+    fireEvent.mouseMove(target)
+    fireEvent.mouseDown(target)
+    fireEvent.mouseUp(target)
+    fireEvent.click(target)
+  },
+  swipe(target: Element) {
+    const at = (clientX: number) => ({ identifier: 1, clientX, clientY: 180 })
+    const pointer = { isPrimary: true, buttons: 1, pointerType: 'touch' }
+    fireEvent.pointerDown(target, pointer)
+    fireEvent.touchStart(target, { touches: [at(180)], changedTouches: [at(180)] })
+    fireEvent.pointerMove(target, { ...pointer, screenX: 120 })
+    fireEvent.touchMove(target, { touches: [at(120)], changedTouches: [at(120)] })
+    fireEvent.pointerUp(target, { ...pointer, buttons: 0 })
+    fireEvent.touchEnd(target, { touches: [], changedTouches: [at(50)] })
+  },
+  key(target: Element) {
+    fireEvent.keyDown(target, { key: 'ArrowRight' })
+    fireEvent.keyUp(target, { key: 'ArrowRight' })
+  },
+  // Assistive technology can press a button without a pointer or a key.
+  press: (target: Element) => fireEvent.click(target),
+}
+
+for (const [name, gesture] of Object.entries(gestures)) {
+  test(`a ${name} that wakes the page does nothing else, and the next one works`, () => {
+    showAsleep()
+    fireEvent.load(screen.getByAltText('Red lasers.'))
+    const next = screen.getByRole('button', { name: 'Next' })
+    gesture(next)
+    expect(asleep()).toBe(false)
+    expect(title()).toBe('Phish')
+    gesture(next)
+    expect(title()).toBe('Second')
+  })
+}
+
+test('holding the key that woke the page still does nothing', () => {
+  showAsleep()
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  fireEvent.keyDown(window, { key: 'ArrowRight' })
+  for (let i = 0; i < 5; i++) fireEvent.keyDown(window, { key: 'ArrowRight', repeat: true })
+  expect(title()).toBe('Phish')
+})
+
+test('waking with a browser shortcut leaves the shortcut to the browser', () => {
+  showAsleep()
+  // fireEvent returns false when the page has taken the event for itself.
+  expect(fireEvent.keyDown(window, { key: 'r', metaKey: true })).toBe(true)
+  expect(asleep()).toBe(false)
+})
+
+test('moving the mouse wakes the page, and the click after it works', () => {
+  showAsleep()
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  const next = screen.getByRole('button', { name: 'Next' })
+  fireEvent.pointerMove(next, { screenX: 10 })
+  expect(asleep()).toBe(false)
+  gestures.click(next)
+  expect(title()).toBe('Second')
+})
+
+test('a mouse that rests while the page moves under it is not input', () => {
+  vi.useFakeTimers()
+  showPhotos()
+  fireEvent.pointerMove(window, { screenX: 10, screenY: 10 })
+  seconds(20)
+  fireEvent.pointerMove(window, { screenX: 10, screenY: 10 })
+  expect(asleep()).toBe(true)
+  fireEvent.pointerMove(window, { screenX: 11, screenY: 10 })
+  expect(asleep()).toBe(false)
+})
+
+test('Drift announces nothing, and waking announces the Photo it reached', () => {
+  showAsleep()
+  const announcement = screen.getByRole('status')
+  fireEvent.load(screen.getByAltText('Red lasers.'))
+  seconds(12)
+  expect(title()).toBe('Second')
+  expect(announcement.textContent).toBe('')
+  fireEvent.keyDown(window, { key: 'a' })
+  expect(announcement.textContent).toBe('Second')
+  const said = announcement.firstChild
+  seconds(20)
+  fireEvent.keyDown(window, { key: 'a' })
+  expect(announcement.firstChild).toBe(said)
+})
+
+test('waking stops a melt that Drift started, on the Photo it is showing', async () => {
+  const viewTransition = stubViewTransition()
+  try {
+    showAsleep()
+    fireEvent.load(screen.getByAltText('Red lasers.'))
+    seconds(12)
+    // Asked for, but the page hasn't changed yet.
+    fireEvent.keyDown(window, { key: 'a' })
+    await viewTransition.flush()
+    expect(title()).toBe('Phish')
+
+    seconds(20 + 12)
+    await viewTransition.flush()
+    expect(title()).toBe('Second')
+    fireEvent.keyDown(window, { key: 'a' })
+    expect(viewTransition.transitions[1]!.skipTransition).toHaveBeenCalled()
+    expect(title()).toBe('Second')
   } finally {
     viewTransition.restore()
   }

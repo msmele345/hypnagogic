@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import sharp from 'sharp'
 import catalog from '../src/catalog/catalog.json' with { type: 'json' }
 import { mostFlashesInOneSecond, type Reading } from './flashes.ts'
-import { loaded, melting } from './page.ts'
+import { loaded, melting, preloaded } from './page.ts'
 
 type Box = { x: number; y: number; width: number; height: number }
 type Rgb = { r: number; g: number; b: number }
@@ -351,14 +351,6 @@ test('the light still draws when the smallest Rendition does not load', async ({
   expect(refused).toBe(true)
 })
 
-/** Waits until a neighbor's picture has loaded, so a change to it is not held up. */
-const preloaded = (page: Page, id: string) => {
-  const { description } = catalog.photos.find((photo) => photo.id === id)!
-  return expect
-    .poll(() => page.getByAltText(description).evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-    .toBeTruthy()
-}
-
 /** Keeps a melt from ending. It runs on the browser's own clock, and a slow machine draws few frames before it ends. */
 async function holdMelt(page: Page) {
   await expect.poll(() => melting(page)).toBe(true)
@@ -683,5 +675,66 @@ test('text keeps its contrast through a change of Photo', async ({ page }) => {
   for (let i = 0; i < 6; i++) {
     expect(await worstContrast(page)).toBeGreaterThanOrEqual(4.5)
     await play(page, 300)
+  }
+})
+
+test('the light carries on through Sleep, Drift and waking, without a jump in brightness', async ({ page }) => {
+  test.slow()
+  await replaceRenditions(page, filesOf('meduza-2024-12-29'), { r: 255, g: 255, b: 255 })
+  await replaceRenditions(page, filesOf('909-2024-11-09'), { r: 0, g: 0, b: 255 })
+  await openLit(page)
+  await preloaded(page, '909-2024-11-09')
+  const first = await page.locator('.light canvas').elementHandle()
+  const photo = await inside(page)
+  const awake = average(Buffer.from((await lightIn(page, photo)).map(({ r }) => r)))
+
+  let before = await brightness(page)
+  let biggest = 0
+  const patches: Reading[][] = before.map(() => [])
+  let time = 0
+  const watch = async (frames: number) => {
+    for (let i = 0; i < frames; i++) {
+      await page.clock.fastForward(FRAME)
+      time += FRAME / 1000
+      const now = await brightness(page)
+      now.forEach((luminance, patch) => patches[patch]!.push({ time, luminance }))
+      biggest = Math.max(biggest, highest(now.map((luminance, patch) => Math.abs(luminance - before[patch]!))))
+      before = now
+    }
+  }
+  await page.clock.fastForward(20_000)
+  await expect(page.locator('[data-asleep]')).toHaveCount(1)
+  // For half a second the sharp Photo still covers the one that the light is starting to draw.
+  await play(page, 500)
+  before = await brightness(page)
+  await watch(80)
+  // The melted Photo is part of the light now, so where the Photo was is brighter than the glow alone.
+  expect(average(Buffer.from((await lightIn(page, photo)).map(({ r }) => r)))).toBeGreaterThan(awake + 20)
+
+  await page.clock.fastForward(8_000)
+  await titled(page, '909')
+  await watch(90)
+  const drifted = await lightIn(page, photo)
+  const total = (channel: keyof Rgb) => drifted.reduce((sum, color) => sum + color[channel], 0)
+  expect(total('b')).toBeGreaterThan(2 * total('r'))
+  // Asleep, nothing changes faster than the light itself can, plus the slow forming of a Photo over it.
+  expect(biggest).toBeLessThan((0.6 * 2 * FRAME) / 1000)
+
+  await page.keyboard.press('a')
+  await watch(25)
+  expect(Math.max(...patches.map(mostFlashesInOneSecond))).toBeLessThanOrEqual(1)
+  expect(await page.locator('.light canvas').evaluate((canvas, original) => canvas === original, first)).toBe(true)
+  await expect(page.locator('.light')).toHaveCSS('opacity', '1')
+})
+
+test('text keeps its contrast during Sleep, even over the brightest Photo', async ({ page }) => {
+  test.slow()
+  await replacePhoto(page, { r: 255, g: 255, b: 255 })
+  await openLit(page)
+  await page.clock.fastForward(20_000)
+  await expect(page.locator('[data-asleep]')).toHaveCount(1)
+  for (let i = 0; i < 6; i++) {
+    await play(page, 1000)
+    expect(await worstContrast(page)).toBeGreaterThanOrEqual(4.5)
   }
 })

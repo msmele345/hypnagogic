@@ -1,5 +1,8 @@
 :root {
   --controls-bottom: calc(1rem + env(safe-area-inset-bottom));
+  /* As long as the light takes, in liquid-light.ts. */
+  --melt: 4s ease-in-out;
+  --wake: 0.4s ease-out;
 }
 
 .photo-page {
@@ -80,6 +83,21 @@
   display: block;
   width: 100%;
   height: auto;
+  transition: opacity var(--wake), filter var(--wake);
+}
+
+/* During Sleep the light draws the Photo melting. The sharp one covers it until all of it is there. */
+.photo-page[data-asleep] .light[data-lit] ~ article .photo img {
+  opacity: 0;
+  filter: none;
+  transition: opacity 1.1s 0.5s ease-in-out;
+}
+
+/* Where there is no light to draw it, the Photo softens into the wash instead. */
+.photo-page[data-asleep] .photo img {
+  opacity: 0.6;
+  filter: blur(1.25rem);
+  transition: opacity var(--melt), filter var(--melt);
 }
 
 /* Behind the Photo and its title, and above the wash. */
@@ -93,7 +111,7 @@
   will-change: opacity;
 }
 
-.photo-page[data-still] .light {
+.photo-page[data-still] :is(.light, .photo img, h1, .photo-controls button > *) {
   transition: none;
 }
 
@@ -121,6 +139,20 @@
   font: 400 clamp(1.625rem, min(4vw, 6svh), 3.5rem) / 1 'Climate Crisis Variable', sans-serif;
   text-wrap: balance;
   overflow-wrap: anywhere;
+}
+
+/*
+ * The letters of Climate Crisis melt from 1979 to 2050, and keep their width. Apart from the rule above,
+ * because the build moves its `font` last, which would reset this.
+ */
+.photo-page h1 {
+  font-variation-settings: 'YEAR' 1979;
+  transition: font-variation-settings var(--wake);
+}
+
+.photo-page[data-asleep] h1 {
+  font-variation-settings: 'YEAR' 2050;
+  transition-duration: 4s;
 }
 
 .caption p {
@@ -187,6 +219,21 @@
 
 .photo-page button[aria-pressed='true'] {
   background: rgb(255 255 255 / 0.08);
+}
+
+.photo-controls button > * {
+  transition: opacity var(--wake);
+}
+
+/* Still stays at full strength, so the way to stop the motion is always in view. */
+.photo-page[data-asleep] .photo-controls button:not(.still-control) > * {
+  opacity: 0.25;
+  transition: opacity var(--melt);
+}
+
+/* A press that wakes the page shouldn't look as if it pressed a button too. */
+.photo-page[data-asleep] .photo-controls {
+  pointer-events: none;
 }
 
 .photo-page button[aria-pressed='true'] .still-label {
@@ -276,6 +323,12 @@
 
 ::view-transition-new(photo) {
   animation: melt 2s ease-in-out reverse both;
+}
+
+/* Drift is slower. */
+:root:has(.photo-page[data-asleep])::view-transition-old(photo),
+:root:has(.photo-page[data-asleep])::view-transition-new(photo) {
+  animation-duration: 4s;
 }
 
 @keyframes melt {

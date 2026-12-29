@@ -4,6 +4,7 @@ import type { Catalog, Light, Photo } from '../catalog/parse.ts'
 import { photoOrder, titleOf, type PhotoWithNight } from '../catalog/photos.ts'
 import { renditionUrl } from '../catalog/rendition-url.ts'
 import { LightStage } from '../light/LightStage.tsx'
+import { useSleep } from '../sleep/useSleep.ts'
 import './PhotoPage.css'
 
 export function PhotoPage({ catalog }: { catalog: Catalog }) {
@@ -30,6 +31,20 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
     activeTransition.current?.skipTransition()
     activeTransition.current = null
   }, [])
+
+  const asleep = useSleep({
+    still,
+    shown: current,
+    onDrift: () => setWanted(next),
+    // The page wakes on the Photo it is showing, not one that Drift is still waiting for.
+    onWake: () => {
+      setWanted(current)
+      stopTransition()
+    },
+  })
+  // Drift doesn't interrupt screen readers. They hear where it got to once the page wakes.
+  const [announced, setAnnounced] = useState(current)
+  if (!asleep && announced !== current) setAnnounced(current)
 
   const trackTransition = useCallback((transition: ViewTransition) => {
     activeTransition.current = transition
@@ -64,6 +79,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
     <main
       className="photo-page"
       data-still={still || undefined}
+      data-asleep={asleep || undefined}
       style={washOf(current.lightFrom.light)}
       onTouchStart={({ touches }) => {
         swipe.current = touches.length === 1 ? touches[0] : undefined
@@ -82,7 +98,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
       }}
     >
       {/* Outside the articles, so a melt doesn't capture it and it carries on underneath. */}
-      {lighting && <PageLight photo={current.photo} lightFrom={current.lightFrom} photoBox={photoBox} still={still} />}
+      {lighting && <PageLight photo={current.photo} lightFrom={current.lightFrom} photoBox={photoBox} still={still} asleep={asleep} />}
       {[...new Set([current, previous, next])].map((entry) => (
         <PhotoArticle
           key={entry.photo.id}
@@ -90,6 +106,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
           current={entry === current}
           wanted={entry === wanted}
           still={still}
+          asleep={asleep}
           photoBox={photoBox}
           onShowing={startLighting}
           onReady={show}
@@ -98,7 +115,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
         />
       ))}
       <div className="announcement" role="status" aria-atomic="true">
-        {changed && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
+        {changed && announced === current && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
       </div>
       <nav className="photo-controls" aria-label="Photos">
         {previous !== current && (
@@ -146,11 +163,12 @@ function StillSymbol({ active }: { active: boolean }) {
   return <ControlSymbol path={active ? 'M5 13l4 4L19 7' : 'M9 5v14M15 5v14'} />
 }
 
-function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onReady, onTransition, onRetry }: {
+function PhotoArticle({ entry, current, wanted, still, asleep, photoBox, onShowing, onReady, onTransition, onRetry }: {
   entry: PhotoWithNight
   current: boolean
   wanted: boolean
   still: boolean
+  asleep: boolean
   photoBox: RefObject<HTMLDivElement | null>
   onShowing: () => void
   onReady: (entry: PhotoWithNight) => void
@@ -230,7 +248,7 @@ function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onRe
           )}
         </div>
       </article>
-      {wanted && load === 'failed' && (
+      {wanted && !asleep && load === 'failed' && (
         <div className="load-error" role="alert">
           Couldn’t load this Photo.
           <button
@@ -249,22 +267,23 @@ function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onRe
 }
 
 /** Until the light has drawn, and if it never can, the wash shows. */
-function PageLight({ photo, lightFrom, photoBox, still }: {
+function PageLight({ photo, lightFrom, photoBox, still, asleep }: {
   photo: Photo
   lightFrom: Photo
   photoBox: RefObject<HTMLElement | null>
   still: boolean
+  asleep: boolean
 }) {
   const [lit, setLit] = useState(false)
   if (still && lit) setLit(false)
   return (
-    <div className="light" style={{ opacity: !still && lit ? 1 : 0 }}>
+    <div className="light" data-lit={(!still && lit) || undefined} style={{ opacity: !still && lit ? 1 : 0 }}>
       <LightStage
         photo={photo}
         lightFrom={lightFrom}
         photoBox={photoBox}
         view="liquid"
-        asleep={false}
+        asleep={asleep}
         quality={still ? 'still' : 'full'}
         onFirstFrame={() => { if (!still) setLit(true) }}
         onLostGpu={() => setLit(false)}
