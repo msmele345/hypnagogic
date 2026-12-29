@@ -17,4 +17,5 @@
 - [ ] Tested with 300 made-up Photos: scrolling stays smooth, and only Covers near the screen load.
 - [ ] The Photo page has a visible link to the Night index in the layout from 06b. Everything works by keyboard.
 - [ ] The Night index carries through the typography, spacing and focus treatment from 06b. Opening a Cover returns to the familiar Photo page layout.
+- [ ] The page never sleeps while the Night index is open (from 09).
 - [ ] **Owner:** it is easy to find a Night you have in mind.
