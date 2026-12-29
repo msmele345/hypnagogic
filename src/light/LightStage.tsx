@@ -11,7 +11,7 @@ export type LightStageProps = {
   photoBox: RefObject<HTMLElement | null>
   /** Room view is ticket 10. Until then, both views draw Liquid light. */
   view: 'liquid' | 'room'
-  /** The melt is ticket 09. Until then, the light looks the same asleep. */
+  /** The light also draws the Photo while asleep, melting. Fade the page's own Photo out to show it. */
   asleep: boolean
   /** Nothing is drawn in `still`. `reduced` is ticket 18, and draws the same as `full` until then. */
   quality: 'full' | 'reduced' | 'still'
@@ -25,7 +25,7 @@ export type LightStageProps = {
  * Lights the page with a Photo, and carries on from one Photo to the next. It fills its parent and
  * draws behind the Photo. Only this folder touches WebGL (ADR 0001).
  */
-export function LightStage({ photo, lightFrom, photoBox, quality, onFirstFrame, onLostGpu }: LightStageProps) {
+export function LightStage({ photo, lightFrom, photoBox, asleep, quality, onFirstFrame, onLostGpu }: LightStageProps) {
   const host = useRef<HTMLDivElement>(null)
   const light = useRef<LiquidLight | undefined>(undefined)
   const drewFirstFrame = useEffectEvent(onFirstFrame)
@@ -43,6 +43,9 @@ export function LightStage({ photo, lightFrom, photoBox, quality, onFirstFrame, 
     })
     light.current?.show({ photo, lightFrom, box: photoBox.current! })
   }, [still, photo, lightFrom, photoBox])
+
+  // A change of Photo can start the light again after the GPU was lost, so it is told again.
+  useEffect(() => light.current?.sleep(asleep), [asleep, still, photo])
 
   // Apart from the effect above, so that a change of Photo doesn't stop the light.
   useEffect(

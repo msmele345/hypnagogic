@@ -187,11 +187,28 @@ void main() {
 export const PAGE = `${COMMON}
 uniform sampler2D uGlow;
 uniform float uEdge;     // how strongly the Photo's edge is drawn
+uniform float uMelt;     // 0 awake, rising to 1 asleep
+
+// The Photo itself, losing its shape. All of it is here within half a second, before the page's own sharp
+// Photo starts to fade out over it.
+vec4 melted(vec2 p) {
+  float loss = smoothstep(0., 1., uMelt);
+  float size = min(uBox.z, uBox.w);
+  vec2 at = p / size;
+  vec2 q = p + swirl(at * 1.2 + uTime * .05) * loss * .2 * size;
+  float torn = outside(q) / size + (clouds(at * 3. + uTime * .08) - .5) * loss * .7;
+  float shape = smoothstep(.01 + .14 * loss, -.01 - .14 * loss, torn);
+  return vec4(onBox(uPhoto, q, 2. * loss), shape * smoothstep(0., .12, uMelt) * (1. - .35 * loss));
+}
 
 void main() {
   vec2 p = place();
   float d = outside(p);
   vec3 color = toScreen(texture(uGlow, uv).rgb);
+  if (uMelt > 0.) {
+    vec4 photo = melted(p);
+    color = mix(color, photo.rgb, photo.a * uEdge);
+  }
   const float REACH = .035;
   if (abs(d) < REACH) {
     // The Photo's edge is drawn out into the ink instead of ending in a line.
@@ -200,7 +217,7 @@ void main() {
     vec3 edge = onBox(uPhoto, nearest, clamp(torn, 0., 1.) * 3.);
     // Well inside the Photo only the glow is drawn. It shows while the Photo melts.
     float inward = smoothstep(-REACH, -REACH * .5, d);
-    color = mix(color, edge, uEdge * inward * (1. - smoothstep(0., 1., torn)));
+    color = mix(color, edge, uEdge * (1. - uMelt) * inward * (1. - smoothstep(0., 1., torn)));
   }
   color += (hash(gl_FragCoord.xy) - .5) / 255.;
   result = vec4(max(color, 0.), 1);
