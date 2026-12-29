@@ -6,7 +6,7 @@
 
 **Blocked by:** 06, 08, 08b
 
-**Status:** ready-for-agent
+**Status:** in-review
 
 - [x] Test-first with a fake clock: Sleep starts after 20 seconds without input, Drift moves every 12 seconds, and Drift follows the same order as Next.
 - [x] Test-first: every exception in requirement 11 prevents Sleep, and a button that was only clicked or tapped doesn't. (The Night index doesn't exist yet, so its part is covered by 11.)
