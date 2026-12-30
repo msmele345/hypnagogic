@@ -58,3 +58,4 @@ Anything noticed during one ticket that belongs to another, one line each.
 - 13: the Draft keeps its entry for a Photo after it is published, and publish ignores it. Until the Review sheet exists, correct a published Photo in `catalog.json`.
 - 19: the light loads its own small Rendition only when a Photo is shown, so on a slow connection the last Photo's colors stay until it arrives. Loading the neighbors' ahead would fix it.
 - 19: holding an arrow key changes the Photo about five times a second. The light can't flash at that speed, but nothing limits the Photo itself.
+- 18: when the next Photo fails to load, Drift stays where it is until someone wakes the page and presses Retry. A page left running overnight could retry by itself.

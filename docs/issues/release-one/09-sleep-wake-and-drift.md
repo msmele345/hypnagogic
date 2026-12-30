@@ -6,17 +6,18 @@
 
 **Blocked by:** 06, 08, 08b
 
-**Status:** ready-for-agent
+**Status:** in-review
 
-- [ ] Test-first with a fake clock: Sleep starts after 20 seconds without input, Drift moves every 12 seconds, and Drift follows the same order as Next.
-- [ ] Test-first: every exception in requirement 11 prevents Sleep, and a button that was only clicked or tapped doesn't.
-- [ ] Any input wakes the page within half a second, on the Photo it is showing.
-- [ ] Controls recede during Sleep as designed in 06b. Still stays visible. On waking, the controls regain full prominence within the same half second, in their original positions.
-- [ ] The input that wakes the page does nothing else, whether it is a tap, click, key or swipe.
-- [ ] The title melts with the Photo, and screen readers still read it normally and aren't interrupted by Drift.
-- [ ] Liquid light keeps flowing as the page falls asleep, through each change of Photo during Drift and on waking. There is no sudden change in brightness or visible restart.
-- [ ] Drift adds nothing to the Back history, and the address matches the Photo on waking.
-- [ ] If the next Photo hasn't loaded, Drift waits rather than showing a gap.
-- [ ] The page never sleeps in Still.
-- [ ] If ticket 10 has landed, Sleep also works in Room view.
-- [ ] **Owner:** the 20 and 12 second timings feel right.
+- [x] Test-first with a fake clock: Sleep starts after 20 seconds without input, Drift moves every 12 seconds, and Drift follows the same order as Next.
+- [x] Test-first: every exception in requirement 11 prevents Sleep, and a button that was only clicked or tapped doesn't. (The Night index doesn't exist yet, so its part is covered by 11.)
+- [x] Any input wakes the page within half a second, on the Photo it is showing.
+- [x] Controls recede during Sleep as designed in 06b. Still stays visible. On waking, the controls regain full prominence within the same half second, in their original positions.
+- [x] The input that wakes the page does nothing else, whether it is a tap, click, key or swipe.
+- [x] A button pressed through assistive technology wakes the page and does what it says. (Added by the owner in review.)
+- [x] The title melts with the Photo, and screen readers still read it normally and aren't interrupted by Drift.
+- [x] Liquid light keeps flowing as the page falls asleep, through each change of Photo during Drift and on waking. There is no sudden change in brightness or visible restart.
+- [x] Drift adds nothing to the Back history, and the address matches the Photo on waking.
+- [x] If the next Photo hasn't loaded, Drift waits rather than showing a gap.
+- [x] The page never sleeps in Still.
+- [ ] If ticket 10 has landed, Sleep also works in Room view. (Covered by 10.)
+- [x] **Owner:** the 20 and 12 second timings feel right.

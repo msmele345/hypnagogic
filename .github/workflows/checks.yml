@@ -33,6 +33,10 @@ jobs:
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [computer, phone]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -42,4 +46,4 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
       - run: npm run build
-      - run: npm run test:browser
+      - run: npm run test:browser -- --project=${{ matrix.device }}

@@ -22,11 +22,21 @@ const EASE_TO_NEW_COLOR = 1.2
  */
 const EDGE_OUT = 0.4
 const EDGE_IN = 0.8
+/** Seconds for the Photo to melt as the page falls asleep, and to take its shape again as it wakes. */
+const MELT = 4
+const WAKE = 0.4
+/** Seconds for one Photo to dissolve into the light during Drift, and for the next to form out of it. */
+const DRIFT = 2
 
 type Point = [x: number, y: number]
 
 type Shown = { photo: Photo; lightFrom: Photo; box: HTMLElement }
-export type LiquidLight = { show(next: Shown): void; stop(): void }
+export type LiquidLight = {
+  show(next: Shown): void
+  /** Melts the Photo while the page is asleep. */
+  sleep(asleep: boolean): void
+  stop(): void
+}
 
 /**
  * Draws Liquid light in `host`. `show` pours `lightFrom`'s colors from the edges of `box`, the element
@@ -57,6 +67,7 @@ export function startLiquidLight(
 
   let stage: ReturnType<typeof prepare> | undefined
   let latest: Shown | undefined
+  let asleep = false
   const show = (next: Shown) => {
     latest = next
     stage?.leave()
@@ -69,7 +80,7 @@ export function startLiquidLight(
         if (!stage) {
           const started = (stage = prepare(gl, canvas))
           const pointer = followPointer(signal)
-          whileVisible(signal, onFirstFrame, (step) => started.draw(step, pointer(step)))
+          whileVisible(signal, onFirstFrame, (step) => started.draw(step, pointer(step), asleep))
         }
         stage.show(next.box, photo, lender)
       })
@@ -79,7 +90,12 @@ export function startLiquidLight(
         lose()
       })
   }
-  return { show, stop }
+  return { show, sleep: (value) => { asleep = value }, stop }
+}
+
+/** Resolves once the browser has the pictures this Photo's light needs, or can't get them. */
+export async function loadLight(photo: Photo, lightFrom: Photo): Promise<void> {
+  await Promise.allSettled([...new Set([photo, lightFrom])].map(loadPhoto))
 }
 
 /** The smallest Rendition is plenty for light. */
@@ -208,6 +224,8 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
   let sinceAsked = Infinity
   /** 1 just after a change of Photo, falling to 0 while the ink takes up the new color. */
   let fresh = 0
+  /** How far the Photo has melted: 0 awake, 1 asleep. */
+  let melt = 0
 
   const fill = () => gl.drawArrays(gl.TRIANGLES, 0, 3)
 
@@ -249,19 +267,21 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     sinceAsked = 0
   }
 
-  const fadeEdge = (step: number) => {
+  const fadeEdge = (step: number, asleep: boolean) => {
     sinceAsked += step
-    if (edge.scene === newest && !leaving && sinceAsked >= EDGE_OUT) {
-      edge.strength = Math.min(1, edge.strength + step / EDGE_IN)
+    // Asleep, a Photo stays until the light of the next one has loaded, so Drift never leaves a gap.
+    const settled = asleep || (!leaving && sinceAsked >= EDGE_OUT)
+    if (edge.scene === newest && settled) {
+      edge.strength = Math.min(1, edge.strength + step / (asleep ? DRIFT : EDGE_IN))
       return
     }
-    edge.strength = Math.max(0, edge.strength - step / EDGE_OUT)
+    edge.strength = Math.max(0, edge.strength - step / (asleep ? DRIFT : EDGE_OUT))
     if (edge.strength > 0 || edge.scene === newest) return
     discard(edge.scene)
     edge = { scene: newest, strength: 0 }
   }
 
-  const draw = (step: number, { at, pull }: Pointer) => {
+  const draw = (step: number, { at, pull }: Pointer, asleep: boolean) => {
     const density = Math.min(devicePixelRatio, MOST_PIXELS_PER_POINT)
     const width = Math.max(1, Math.round(canvas.clientWidth * density))
     const height = Math.max(1, Math.round(canvas.clientHeight * density))
@@ -276,7 +296,8 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     glow = sized(gl, glow, columns(INK_ROWS), INK_ROWS)
     time += step
     fresh *= Math.exp(-step / EASE_TO_NEW_COLOR)
-    fadeEdge(step)
+    melt = asleep ? Math.min(1, melt + step / MELT) : Math.max(0, melt - step / WAKE)
+    fadeEdge(step, asleep)
 
     const page = canvas.getBoundingClientRect()
     measure(newest, page)
@@ -325,6 +346,7 @@ function prepare(gl: WebGL2RenderingContext, canvas: HTMLCanvasElement) {
     const pagePass = use('page', edge.scene, null)
     pagePass.texture('uGlow', 2, glow.current.texture)
     gl.uniform1f(pagePass.uniform('uEdge'), edge.strength)
+    gl.uniform1f(pagePass.uniform('uMelt'), melt)
     fill()
   }
 

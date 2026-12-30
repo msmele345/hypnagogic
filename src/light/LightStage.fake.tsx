@@ -13,3 +13,5 @@ export function LightStage({ photo, lightFrom, view, asleep, quality, onFirstFra
     </div>
   )
 }
+
+export const loadLight = () => Promise.resolve()

@@ -3,8 +3,12 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefO
 import type { Catalog, Light, Photo } from '../catalog/parse.ts'
 import { photoOrder, titleOf, type PhotoWithNight } from '../catalog/photos.ts'
 import { renditionUrl } from '../catalog/rendition-url.ts'
-import { LightStage } from '../light/LightStage.tsx'
+import { LightStage, loadLight } from '../light/LightStage.tsx'
+import { useSleep } from '../sleep/useSleep.ts'
 import './PhotoPage.css'
+
+/** One Photo turning into the next. Cancelling before the browser has captured the page keeps the old Photo. */
+type Melt = { transition: ViewTransition; cancel: () => void }
 
 export function PhotoPage({ catalog }: { catalog: Catalog }) {
   const [order] = useState(() => photoOrder(catalog))
@@ -20,28 +24,43 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
   const startLighting = useCallback(() => setLighting(true), [])
   const photoBox = useRef<HTMLDivElement>(null)
   const swipe = useRef<React.Touch | undefined>(undefined)
-  const activeTransition = useRef<ViewTransition | null>(null)
+  const activeMelt = useRef<Melt | null>(null)
   const previousButton = useRef<HTMLButtonElement>(null)
   const nextButton = useRef<HTMLButtonElement>(null)
   const previous = order.move(current, -1)
   const next = order.move(current, 1)
 
-  const stopTransition = useCallback(() => {
-    activeTransition.current?.skipTransition()
-    activeTransition.current = null
+  const stopMelt = useCallback(() => {
+    activeMelt.current?.cancel()
+    activeMelt.current?.transition.skipTransition()
+    activeMelt.current = null
   }, [])
 
-  const trackTransition = useCallback((transition: ViewTransition) => {
-    activeTransition.current = transition
+  const asleep = useSleep({
+    still,
+    shown: current,
+    onDrift: () => setWanted(next),
+    // The page wakes on the Photo it is showing, not one that Drift is still waiting for.
+    onWake: () => {
+      setWanted(current)
+      stopMelt()
+    },
+  })
+  // Drift doesn't interrupt screen readers. They hear where it got to once the page wakes.
+  const [announced, setAnnounced] = useState(current)
+  if (!asleep && announced !== current) setAnnounced(current)
+
+  const trackMelt = useCallback((melt: Melt) => {
+    activeMelt.current = melt
     const clear = () => {
-      if (activeTransition.current === transition) activeTransition.current = null
+      if (activeMelt.current === melt) activeMelt.current = null
     }
-    transition.finished?.then(clear, clear)
+    melt.transition.finished?.then(clear, clear)
   }, [])
 
   useEffect(() => {
-    if (still) stopTransition()
-  }, [still, stopTransition])
+    if (still) stopMelt()
+  }, [still, stopMelt])
 
   const show = useCallback((entry: PhotoWithNight) => {
     history.replaceState(history.state, '', `/photo/${entry.photo.id}`)
@@ -64,6 +83,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
     <main
       className="photo-page"
       data-still={still || undefined}
+      data-asleep={asleep || undefined}
       style={washOf(current.lightFrom.light)}
       onTouchStart={({ touches }) => {
         swipe.current = touches.length === 1 ? touches[0] : undefined
@@ -82,7 +102,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
       }}
     >
       {/* Outside the articles, so a melt doesn't capture it and it carries on underneath. */}
-      {lighting && <PageLight photo={current.photo} lightFrom={current.lightFrom} photoBox={photoBox} still={still} />}
+      {lighting && <PageLight photo={current.photo} lightFrom={current.lightFrom} photoBox={photoBox} still={still} asleep={asleep} />}
       {[...new Set([current, previous, next])].map((entry) => (
         <PhotoArticle
           key={entry.photo.id}
@@ -90,15 +110,16 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
           current={entry === current}
           wanted={entry === wanted}
           still={still}
+          asleep={asleep}
           photoBox={photoBox}
           onShowing={startLighting}
           onReady={show}
-          onTransition={trackTransition}
+          onMelt={trackMelt}
           onRetry={() => (entry === next ? nextButton : previousButton).current?.focus()}
         />
       ))}
       <div className="announcement" role="status" aria-atomic="true">
-        {changed && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
+        {changed && announced === current && <span key={current.photo.id}>{titleOf(current.photo, current.night)}</span>}
       </div>
       <nav className="photo-controls" aria-label="Photos">
         {previous !== current && (
@@ -117,7 +138,7 @@ export function PhotoPage({ catalog }: { catalog: Catalog }) {
           className="still-control"
           aria-pressed={still}
           onClick={() => {
-            if (!still) stopTransition()
+            if (!still) stopMelt()
             toggleStill()
           }}
         >
@@ -146,15 +167,16 @@ function StillSymbol({ active }: { active: boolean }) {
   return <ControlSymbol path={active ? 'M5 13l4 4L19 7' : 'M9 5v14M15 5v14'} />
 }
 
-function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onReady, onTransition, onRetry }: {
+function PhotoArticle({ entry, current, wanted, still, asleep, photoBox, onShowing, onReady, onMelt, onRetry }: {
   entry: PhotoWithNight
   current: boolean
   wanted: boolean
   still: boolean
+  asleep: boolean
   photoBox: RefObject<HTMLDivElement | null>
   onShowing: () => void
   onReady: (entry: PhotoWithNight) => void
-  onTransition: (transition: ViewTransition) => void
+  onMelt: (melt: Melt) => void
   onRetry: () => void
 }) {
   const { photo, night } = entry
@@ -172,18 +194,25 @@ function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onRe
 
   useEffect(() => {
     if (!wanted || current || load !== 'ready') return
-    if (still || !document.startViewTransition) {
-      onReady(entry)
-      return
-    }
-    // Capture the old Photo and title together. A later request can overtake the capture.
     let cancelled = false
-    const transition = document.startViewTransition(() => {
-      if (!cancelled) flushSync(() => onReady(entry))
-    })
-    onTransition(transition)
-    return () => { cancelled = true }
-  }, [wanted, current, load, still, entry, onReady, onTransition])
+    const cancel = () => { cancelled = true }
+    const change = () => {
+      if (cancelled) return
+      if (still || !document.startViewTransition) {
+        onReady(entry)
+        return
+      }
+      // Capture the old Photo and title together. A later request can overtake the capture.
+      const transition = document.startViewTransition(() => {
+        if (!cancelled) flushSync(() => onReady(entry))
+      })
+      onMelt({ transition, cancel })
+    }
+    // Asleep, the light draws the Photo, so the title waits for the light too.
+    if (asleep) void loadLight(entry.photo, entry.lightFrom).then(change)
+    else change()
+    return cancel
+  }, [wanted, current, load, still, asleep, entry, onReady, onMelt])
 
   return (
     <>
@@ -230,7 +259,7 @@ function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onRe
           )}
         </div>
       </article>
-      {wanted && load === 'failed' && (
+      {wanted && !asleep && load === 'failed' && (
         <div className="load-error" role="alert">
           Couldn’t load this Photo.
           <button
@@ -249,22 +278,24 @@ function PhotoArticle({ entry, current, wanted, still, photoBox, onShowing, onRe
 }
 
 /** Until the light has drawn, and if it never can, the wash shows. */
-function PageLight({ photo, lightFrom, photoBox, still }: {
+function PageLight({ photo, lightFrom, photoBox, still, asleep }: {
   photo: Photo
   lightFrom: Photo
   photoBox: RefObject<HTMLElement | null>
   still: boolean
+  asleep: boolean
 }) {
   const [lit, setLit] = useState(false)
   if (still && lit) setLit(false)
+  const showing = !still && lit
   return (
-    <div className="light" style={{ opacity: !still && lit ? 1 : 0 }}>
+    <div className="light" data-lit={showing || undefined} style={{ opacity: showing ? 1 : 0 }}>
       <LightStage
         photo={photo}
         lightFrom={lightFrom}
         photoBox={photoBox}
         view="liquid"
-        asleep={false}
+        asleep={asleep}
         quality={still ? 'still' : 'full'}
         onFirstFrame={() => { if (!still) setLit(true) }}
         onLostGpu={() => setLit(false)}
